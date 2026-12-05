@@ -58,7 +58,7 @@ jobs:
             -p:GenerateAppxPackageOnBuild=true `
             -p:AppxBundle=Always `
             -p:UapAppxPackageBuildMode=SideloadOnly `
-            -P:AppxPackageSigningEnabled=false `
+            -p:AppxPackageSigningEnabled=false `
             -o .\artifacts\msix
 
       # Optional: sign with signtool if you supply a PFX secret
@@ -70,13 +70,13 @@ jobs:
             Where-Object { $_.FullName -like "*\x64\*" } |
             Select-Object -First 1 -ExpandProperty FullName
 
-          Get-ChildItem .\artifacts\msix -Filter *.msix* | ForEach-Object {
+          Get-ChildItem .\AppPackages -Filter *.msix* -Recurse | ForEach-Object {
             & $signtool sign /f "$env:RUNNER_TEMP\signing.pfx" /p "$env:PFX_PASSWORD" /fd SHA256 /tr http://timestamp.digicert.com /td SHA256 $_.FullName
           }
         env:
           PFX_BASE64: ${{ secrets.PFX_BASE64 }}
           PFX_PASSWORD: ${{ secrets.PFX_PASSWORD }}
-
+          
       - name: Publish to GitHub Releases
         uses: softprops/action-gh-release@v2
         with:
@@ -85,6 +85,6 @@ jobs:
           prerelease: true
           make_latest: false
           files: |
-            ./artifacts/msix/*.msix
-            ./artifacts/msix/*.msixbundle
+            ./AppPackages/**/*.msix
+            ./AppPackages/**/*.msixbundle
             ./certs/JesterByte.cer
