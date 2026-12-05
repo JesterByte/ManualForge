@@ -33,11 +33,29 @@ It allows users to organize documentation into projects, modules, scenarios, and
 
 ## Getting Started
 
+### Option 1: Install from GitHub Releases (MSIX Sideloading)
+
+Because ManualForge is packaged with a self-signed certificate rather than a commercial store certificate, Windows requires trusting the publisher certificate before installing the `.msix` / `.msixbundle`:
+
+1. Download the latest `.msix` (or `.msixbundle`) from [GitHub Releases](../../releases) and download [`certs/JesterByte.cer`](certs/JesterByte.cer) from this repository.
+2. **Install the signing certificate:**
+   - Double-click `JesterByte.cer` and click **Install Certificate...**
+   - Select **Local Machine** and click **Next** (approve the UAC prompt).
+   - Choose **Place all certificates in the following store**, click **Browse...**, and select **Trusted Root Certification Authorities** (or **Trusted People**).
+   - Click **Next** -> **Finish**.
+3. **Install ManualForge:** Double-click the downloaded `.msix` / `.msixbundle` file and click **Install**.
+4. **Security Cleanup (Recommended):** If you later uninstall ManualForge, open **Manage computer certificates** (`certlm.msc`), navigate to **Trusted Root Certification Authorities -> Certificates** (or **Trusted People -> Certificates**), and remove the `JesterByte` certificate so your system no longer trusts self-signed packages from it.
+
+### Option 2: Build from Source
+
 1. Clone the repository and open the solution in Visual Studio (with the **Windows App SDK / WinUI 3** workload installed).
 2. Build and run the `ManualForge` project.
-3. Create a project and upload a `.docx` template—or use the ready-made sample template included at [`samples/ManualForge_Sample_Template.docx`](samples/ManualForge_Sample_Template.docx).
-4. Add modules, reusable procedures (such as `System Login`), scenarios, steps, and screenshots.
-5. Open **Generate Manual** to export the `.docx` user manual (defaults to `Documents\ManualForge\Manuals\`).
+
+### Quick Usage
+
+1. Create a project and upload a `.docx` template—or use the ready-made sample template included at [`samples/ManualForge_Sample_Template.docx`](samples/ManualForge_Sample_Template.docx).
+2. Add modules, reusable procedures (such as `System Login`), scenarios, steps, and screenshots.
+3. Open **Generate Manual** to export the `.docx` user manual (defaults to `Documents\ManualForge\Manuals\`).
 
 ## Template Placeholders
 
