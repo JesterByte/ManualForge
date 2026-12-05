@@ -1,0 +1,10 @@
+{
+  "profiles": {
+    "ManualForge (Package)": {
+      "commandName": "MsixPackage"
+    },
+    "ManualForge (Unpackaged)": {
+      "commandName": "Project"
+    }
+  }
+}
