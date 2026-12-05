@@ -3,12 +3,17 @@
     <Platform Name="ARM64" />
     <Platform Name="x64" />
   </Configurations>
+  <Project Path="ManualForge.Core/ManualForge.Core.csproj">
+    <Platform Solution="*|ARM64" Project="ARM64" />
+    <Platform Solution="*|x64" Project="x64" />
+  </Project>
   <Project Path="ManualForge.csproj">
     <Platform Solution="*|ARM64" Project="ARM64" />
     <Platform Solution="*|x64" Project="x64" />
     <Deploy />
   </Project>
   <Project Path="ManualForge.Tests/ManualForge.Tests.csproj" Id="9d4fbf56-9fcf-475a-b0f8-0f2576f57178">
-    <Platform Solution="Debug|x64" Project="x64" />
+    <Platform Solution="*|ARM64" Project="ARM64" />
+    <Platform Solution="*|x64" Project="x64" />
   </Project>
 </Solution>

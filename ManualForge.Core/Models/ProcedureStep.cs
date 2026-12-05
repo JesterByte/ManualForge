@@ -1,8 +1,4 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Text;
-
-namespace ManualForge.Models
+﻿namespace ManualForge.Core.Models
 {
     public sealed class ProcedureStep
     {

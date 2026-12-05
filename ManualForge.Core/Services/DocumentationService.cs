@@ -1,15 +1,9 @@
-﻿using System;
-using System.Collections.Generic;
-using System.IO;
-using System.Linq;
-using System.Security.Cryptography;
-using System.Threading;
-using System.Threading.Tasks;
-using ManualForge.Data;
-using ManualForge.Models;
+﻿using System.Security.Cryptography;
+using ManualForge.Core.Data;
+using ManualForge.Core.Models;
 using Microsoft.EntityFrameworkCore;
 
-namespace ManualForge.Services;
+namespace ManualForge.Core.Services;
 
 public sealed class DocumentationService(ManualForgeDbContext db, StoragePaths storagePaths)
 {

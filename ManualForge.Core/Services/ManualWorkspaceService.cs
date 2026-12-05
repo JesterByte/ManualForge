@@ -1,15 +1,9 @@
-﻿using System;
-using System.Collections.Generic;
-using System.IO;
-using System.Linq;
-using System.Threading;
-using System.Threading.Tasks;
-using DocumentFormat.OpenXml.Packaging;
-using ManualForge.Data;
-using ManualForge.Models;
+﻿using DocumentFormat.OpenXml.Packaging;
+using ManualForge.Core.Data;
+using ManualForge.Core.Models;
 using Microsoft.EntityFrameworkCore;
 
-namespace ManualForge.Services;
+namespace ManualForge.Core.Services;
 
 public sealed class ManualWorkspaceService(ManualForgeDbContext db, StoragePaths storagePaths)
 {

@@ -24,14 +24,17 @@
   </ItemGroup>
 
   <ItemGroup>
-    <InternalsVisibleTo Include="ManualForge.Tests" />
-  </ItemGroup>
-
-  <ItemGroup>
     <Compile Remove="ManualForge.Tests\**" />
     <EmbeddedResource Remove="ManualForge.Tests\**" />
     <None Remove="ManualForge.Tests\**" />
     <Page Remove="ManualForge.Tests\**" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Remove="ManualForge.Core\**" />
+    <EmbeddedResource Remove="ManualForge.Core\**" />
+    <None Remove="ManualForge.Core\**" />
+    <Page Remove="ManualForge.Core\**" />
   </ItemGroup>
 
   <ItemGroup>
@@ -101,6 +104,9 @@
     <Page Update="Views\ProjectsPage.xaml">
       <Generator>MSBuild:Compile</Generator>
     </Page>
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="ManualForge.Core\ManualForge.Core.csproj" />
   </ItemGroup>
 
   <!--

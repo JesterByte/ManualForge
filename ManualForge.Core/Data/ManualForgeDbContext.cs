@@ -1,13 +1,11 @@
-﻿using ManualForge.Models;
+﻿using ManualForge.Core.Models;
 using Microsoft.EntityFrameworkCore;
 
-namespace ManualForge.Data;
+namespace ManualForge.Core.Data;
 
-public sealed class ManualForgeDbContext : DbContext
+public sealed partial class ManualForgeDbContext(DbContextOptions<ManualForgeDbContext> options)
+    : DbContext(options)
 {
-    public ManualForgeDbContext(DbContextOptions<ManualForgeDbContext> options)
-        : base(options) { }
-
     public DbSet<Project> Projects => Set<Project>();
     public DbSet<Module> Modules => Set<Module>();
     public DbSet<Scenario> Scenarios => Set<Scenario>();

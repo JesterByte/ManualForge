@@ -1,13 +1,8 @@
-﻿using System;
-using System.Collections.ObjectModel;
-using System.IO;
-using System.Linq;
-using System.Threading;
-using System.Threading.Tasks;
+﻿using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using ManualForge.Models;
-using ManualForge.Services;
+using ManualForge.Core.Models;
+using ManualForge.Core.Services;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace ManualForge.ViewModels;

@@ -1,4 +1,3 @@
-using ManualForge.Services;
 using ManualForge.Views;
 using Microsoft.UI;
 using Microsoft.UI.Windowing;

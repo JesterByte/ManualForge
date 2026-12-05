@@ -1,6 +1,4 @@
-using System;
-using System.Collections.Generic;
-using ManualForge.Models;
+using ManualForge.Core.Models;
 using ManualForge.ViewModels;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.UI.Xaml;

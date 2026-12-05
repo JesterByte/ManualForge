@@ -5,7 +5,7 @@
   xmlns:converters="using:ManualForge.Converters"
   xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
   xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-  xmlns:models="using:ManualForge.Models"
+  xmlns:models="using:ManualForge.Core.Models"
   mc:Ignorable="d"
 >
   <Page.Resources>

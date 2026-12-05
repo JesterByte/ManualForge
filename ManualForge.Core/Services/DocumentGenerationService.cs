@@ -1,17 +1,9 @@
-﻿using System;
-using System.Collections.Generic;
-using System.IO;
-using System.Linq;
-using System.Runtime.InteropServices.WindowsRuntime;
-using System.Threading;
-using System.Threading.Tasks;
+﻿using System.Runtime.InteropServices.WindowsRuntime;
 using DocumentFormat.OpenXml;
-using DocumentFormat.OpenXml.Drawing;
-using DocumentFormat.OpenXml.Drawing.Wordprocessing;
 using DocumentFormat.OpenXml.Packaging;
 using DocumentFormat.OpenXml.Wordprocessing;
-using ManualForge.Data;
-using ManualForge.Models;
+using ManualForge.Core.Data;
+using ManualForge.Core.Models;
 using Microsoft.EntityFrameworkCore;
 using Windows.Graphics.Imaging;
 using Windows.Storage.Streams;
@@ -20,7 +12,7 @@ using DW = DocumentFormat.OpenXml.Drawing.Wordprocessing;
 using PIC = DocumentFormat.OpenXml.Drawing.Pictures;
 using W = DocumentFormat.OpenXml.Wordprocessing;
 
-namespace ManualForge.Services;
+namespace ManualForge.Core.Services;
 
 public sealed class DocumentGenerationService(ManualForgeDbContext db, StoragePaths storagePaths)
     : IDocumentGenerationService

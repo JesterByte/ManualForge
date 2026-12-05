@@ -1,7 +1,4 @@
-﻿using System.Threading;
-using System.Threading.Tasks;
-
-namespace ManualForge.Services;
+﻿namespace ManualForge.Core.Services;
 
 public interface IDocumentGenerationService
 {

@@ -1,13 +1,8 @@
-﻿using System;
-using System.Collections.ObjectModel;
-using System.IO;
-using System.Linq;
-using System.Threading;
-using System.Threading.Tasks;
+﻿using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using ManualForge.Models;
-using ManualForge.Services;
+using ManualForge.Core.Models;
+using ManualForge.Core.Services;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace ManualForge.ViewModels;
@@ -55,7 +50,7 @@ public sealed partial class GenerateManualViewModel(
         ErrorMessage = null;
         if (CurrentProject is not null && value is not null)
         {
-            OutputFilePath = GetDefaultOutputPath(CurrentProject, value);
+            OutputFilePath = _storagePaths.GetDefaultOutputPath(CurrentProject, value);
         }
     }
 
@@ -85,40 +80,13 @@ public sealed partial class GenerateManualViewModel(
 
         if (SelectedModule is not null)
         {
-            OutputFilePath = GetDefaultOutputPath(project, SelectedModule);
+            OutputFilePath = _storagePaths.GetDefaultOutputPath(project, SelectedModule);
         }
 
         StatusMessage =
             Modules.Count > 0
                 ? $"Project '{project.Name}' loaded ({Modules.Count} module(s))."
                 : $"Project '{project.Name}' has no modules yet.";
-    }
-
-    public static string GetDefaultOutputPath(Project project, Module module)
-    {
-        string documentsDir = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
-        string manualsRootDir = Path.Combine(documentsDir, "ManualForge", "Manuals");
-
-        string safeProjectName = SanitizeSegment(project.Name, "Project");
-        string safeVersion = SanitizeSegment(project.Version, "v1.0");
-        string safeFileName = SanitizeSegment(module.Name, "Manual");
-
-        return Path.Combine(manualsRootDir, safeProjectName, safeVersion, $"{safeFileName}.docx");
-    }
-
-    private static string SanitizeSegment(string? raw, string fallback)
-    {
-        if (string.IsNullOrWhiteSpace(raw))
-        {
-            return fallback;
-        }
-
-        char[] invalidChars = Path.GetInvalidFileNameChars();
-        string cleaned = string.Concat(raw.Where(c => !invalidChars.Contains(c)))
-            .Trim()
-            .TrimEnd('.');
-
-        return string.IsNullOrWhiteSpace(cleaned) ? fallback : cleaned;
     }
 
     public string GetSuggestedFileName()
@@ -128,7 +96,7 @@ public sealed partial class GenerateManualViewModel(
             return "Manual.docx";
         }
 
-        return Path.GetFileName(GetDefaultOutputPath(CurrentProject, SelectedModule));
+        return Path.GetFileName(_storagePaths.GetDefaultOutputPath(CurrentProject, SelectedModule));
     }
 
     private bool CanGenerateManual() =>

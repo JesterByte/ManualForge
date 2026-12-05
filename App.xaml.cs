@@ -1,7 +1,6 @@
-﻿using System;
-using System.Diagnostics;
-using ManualForge.Data;
-using ManualForge.Services;
+﻿using System.Diagnostics;
+using ManualForge.Core.Data;
+using ManualForge.Core.Services;
 using ManualForge.ViewModels;
 using ManualForge.Views;
 using Microsoft.EntityFrameworkCore;

@@ -1,14 +1,10 @@
-﻿using System;
-using System.IO;
-using System.Linq;
-using System.Threading.Tasks;
-using DocumentFormat.OpenXml;
+﻿using DocumentFormat.OpenXml;
 using DocumentFormat.OpenXml.Packaging;
 using DocumentFormat.OpenXml.Wordprocessing;
-using ManualForge.Data;
-using ManualForge.Models;
-using ManualForge.Services;
-using ManualForge.ViewModels;
+using ManualForge.Core.Data;
+using ManualForge.Core.Models;
+using ManualForge.Core.Services;
+using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Xunit;
 
@@ -32,6 +28,8 @@ public sealed partial class ManualGenerationTests : IDisposable
 
     public void Dispose()
     {
+        SqliteConnection.ClearAllPools();
+
         if (Directory.Exists(_tempRoot))
         {
             Directory.Delete(_tempRoot, recursive: true);
@@ -44,7 +42,7 @@ public sealed partial class ManualGenerationTests : IDisposable
         var project = new Project { Name = "Acme: Core/ERP*", Version = "1.0." };
         var module = new Module { Name = "Sales & Billing?" };
 
-        string result = GenerateManualViewModel.GetDefaultOutputPath(project, module);
+        string result = _paths.GetDefaultOutputPath(project, module);
         string expectedSuffix = Path.Combine(
             "ManualForge",
             "Manuals",
@@ -60,10 +58,10 @@ public sealed partial class ManualGenerationTests : IDisposable
     public async Task GenerateModuleManualAsync_ReplacesPlaceholdersAndPrependsSystemLogin()
     {
         string dbPath = Path.Combine(_tempRoot, "test.db");
-        string templatePath = Path.Combine(_tempRoot, "template.docx");
+        //string templatePath = Path.Combine(_tempRoot, "template.docx");
         string outputPath = Path.Combine(_tempRoot, "out", "Manual.docx");
 
-        CreateMinimalTemplate(templatePath);
+        //CreateMinimalTemplate(templatePath);
 
         var options = new DbContextOptionsBuilder<ManualForgeDbContext>()
             .UseSqlite($"Data Source={dbPath}")
@@ -76,9 +74,18 @@ public sealed partial class ManualGenerationTests : IDisposable
         {
             Name = "Alpha Portal",
             Version = "2.1",
-            TemplateRelativePath = templatePath,
+            //TemplateRelativePath = templatePath,
         };
         db.Projects.Add(project);
+        await db.SaveChangesAsync();
+
+        string projectDir = _paths.GetProjectDirectory(project.Id, project.Name);
+        Directory.CreateDirectory(projectDir);
+
+        string templatePath = Path.Combine(projectDir, "template.docx");
+        CreateMinimalTemplate(templatePath);
+
+        project.TemplateRelativePath = "template.docx";
         await db.SaveChangesAsync();
 
         var loginProc = new Procedure { ProjectId = project.Id, Name = "System Login" };
@@ -148,6 +155,8 @@ public sealed partial class ManualGenerationTests : IDisposable
             loginIndex >= 0 && scenarioStepIndex > loginIndex,
             "System Login step should precede scenario step."
         );
+
+        await db.DisposeAsync();
     }
 
     private static void CreateMinimalTemplate(string path)

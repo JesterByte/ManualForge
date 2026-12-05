@@ -1,9 +1,8 @@
-﻿using System;
-using System.IO;
-using System.Text.RegularExpressions;
+﻿using System.Text.RegularExpressions;
+using ManualForge.Core.Models;
 using Windows.Storage;
 
-namespace ManualForge.Services;
+namespace ManualForge.Core.Services;
 
 public sealed partial class StoragePaths
 {
@@ -109,6 +108,33 @@ public sealed partial class StoragePaths
         }
 
         return fullPath;
+    }
+
+    public string GetDefaultOutputPath(Project project, Module module)
+    {
+        string documentsDir = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
+        string manualsRootDir = Path.Combine(documentsDir, "ManualForge", "Manuals");
+
+        string safeProjectName = SanitizeSegment(project.Name, "Project");
+        string safeVersion = SanitizeSegment(project.Version, "v1.0");
+        string safeFileName = SanitizeSegment(module.Name, "Manual");
+
+        return Path.Combine(manualsRootDir, safeProjectName, safeVersion, $"{safeFileName}.docx");
+    }
+
+    private static string SanitizeSegment(string? raw, string fallback)
+    {
+        if (string.IsNullOrWhiteSpace(raw))
+        {
+            return fallback;
+        }
+
+        char[] invalidChars = Path.GetInvalidFileNameChars();
+        string cleaned = string.Concat(raw.Where(c => !invalidChars.Contains(c)))
+            .Trim()
+            .TrimEnd('.');
+
+        return string.IsNullOrWhiteSpace(cleaned) ? fallback : cleaned;
     }
 
     [GeneratedRegex(@"[^a-z0-9]+")]
