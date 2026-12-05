@@ -54,9 +54,11 @@ jobs:
           dotnet publish .\ManualForge.csproj `
             -c Release `
             -r win-x64 `
+            -p:Platform=x64 `
             -p:GenerateAppxPackageOnBuild=true `
             -p:AppxBundle=Always `
             -p:UapAppxPackageBuildMode=SideloadOnly `
+            -P:AppxPackageSigningEnabled=false `
             -o .\artifacts\msix
 
       # Optional: sign with signtool if you supply a PFX secret
