@@ -1,45 +1,73 @@
-﻿using Microsoft.UI.Xaml;
-using Microsoft.UI.Xaml.Controls;
-using Microsoft.UI.Xaml.Controls.Primitives;
-using Microsoft.UI.Xaml.Data;
-using Microsoft.UI.Xaml.Input;
-using Microsoft.UI.Xaml.Media;
-using Microsoft.UI.Xaml.Navigation;
-using Microsoft.UI.Xaml.Shapes;
-using Windows.ApplicationModel;
-using Windows.ApplicationModel.Activation;
-using Windows.Foundation;
-using Windows.Foundation.Collections;
+﻿using System;
+using System.Diagnostics;
+using ManualForge.Data;
+using ManualForge.Services;
+using ManualForge.ViewModels;
+using ManualForge.Views;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.UI.Xaml;
 
-// To learn more about WinUI, the WinUI project structure,
-// and more about our project templates, see: http://aka.ms/winui-project-info.
+namespace ManualForge;
 
-namespace ManualForge
+public partial class App : Application
 {
-    /// <summary>
-    /// Provides application-specific behavior to supplement the default Application class.
-    /// </summary>
-    public partial class App : Application
+    private Window? _window;
+
+    public static Window? MainWindow { get; private set; }
+
+    public static IServiceProvider Services { get; private set; } = null!;
+
+    public App()
     {
-        private Window? _window;
+        InitializeComponent();
 
-        /// <summary>
-        /// Initializes the singleton application object.  This is the first line of authored code
-        /// executed, and as such is the logical equivalent of main() or WinMain().
-        /// </summary>
-        public App()
+        try
         {
-            InitializeComponent();
-        }
+            var storagePaths = new StoragePaths();
+            storagePaths.EnsureRootDirectoriesCreated();
 
-        /// <summary>
-        /// Invoked when the application is launched.
-        /// </summary>
-        /// <param name="args">Details about the launch request and process.</param>
-        protected override void OnLaunched(Microsoft.UI.Xaml.LaunchActivatedEventArgs args)
-        {
-            _window = new MainWindow();
-            _window.Activate();
+            var serviceCollection = new ServiceCollection();
+            ConfigureServices(serviceCollection, storagePaths);
+            Services = serviceCollection.BuildServiceProvider();
+
+            using var scope = Services.CreateScope();
+            var dbContext = scope.ServiceProvider.GetRequiredService<ManualForgeDbContext>();
+            dbContext.Database.EnsureCreated();
         }
+        catch (Exception ex)
+        {
+            Debug.WriteLine($"Startup failed: {ex}");
+            throw;
+        }
+    }
+
+    private static void ConfigureServices(IServiceCollection services, StoragePaths storagePaths)
+    {
+        services.AddSingleton(storagePaths);
+
+        services.AddDbContext<ManualForgeDbContext>(options =>
+            options.UseSqlite($"Data Source={storagePaths.DatabasePath}")
+        );
+
+        services.AddTransient<MainWindow>();
+        services.AddScoped<ManualWorkspaceService>();
+        services.AddScoped<ManualWorkspaceService>();
+        services.AddTransient<ProjectsViewModel>();
+        services.AddTransient<ProjectsPage>();
+        services.AddScoped<DocumentationService>();
+        services.AddTransient<DocumentationEditorViewModel>();
+        services.AddTransient<DocumentationEditorPage>();
+        services.AddScoped<IDocumentGenerationService, DocumentGenerationService>();
+        services.AddTransient<GenerateManualViewModel>();
+        services.AddTransient<GenerateManualPage>();
+    }
+
+    protected override void OnLaunched(LaunchActivatedEventArgs args)
+    {
+        _window = Services.GetRequiredService<MainWindow>();
+        MainWindow = _window;
+        _window.Title = "ManualForge";
+        _window.Activate();
     }
 }

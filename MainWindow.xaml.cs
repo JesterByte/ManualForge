@@ -1,28 +1,41 @@
+using ManualForge.Services;
+using ManualForge.Views;
+using Microsoft.UI;
+using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
+using WinRT.Interop;
 
-// To learn more about WinUI, the WinUI project structure,
-// and more about our project templates, see: http://aka.ms/winui-project-info.
+namespace ManualForge;
 
-namespace ManualForge
+public sealed partial class MainWindow : Window
 {
-    /// <summary>
-    /// The application window. This hosts a Frame that displays pages. Add your
-    /// UI and logic to MainPage.xaml / MainPage.xaml.cs instead of here so you
-    /// can use Page features such as navigation events and the Loaded lifecycle.
-    /// </summary>
-    public sealed partial class MainWindow : Window
+    public MainWindow()
     {
-        public MainWindow()
+        InitializeComponent();
+        Title = "ManualForge";
+        TrySetWindowIcon();
+        RootFrame.Navigate(typeof(ProjectsPage));
+    }
+
+    private void TrySetWindowIcon()
+    {
+        try
         {
-            InitializeComponent();
+            string iconPath = Path.Combine(AppContext.BaseDirectory, "Assets", "ManualForge.ico");
+            if (!File.Exists(iconPath))
+            {
+                return;
+            }
 
-            ExtendsContentIntoTitleBar = true;
-            SetTitleBar(AppTitleBar);
+            nint hwnd = WindowNative.GetWindowHandle(this);
+            WindowId windowId = Microsoft.UI.Win32Interop.GetWindowIdFromWindow(hwnd);
+            AppWindow appWindow = AppWindow.GetFromWindowId(windowId);
 
-            AppWindow.SetIcon("Assets/AppIcon.ico");
-
-            // Navigate the root frame to the main page on startup.
-            RootFrame.Navigate(typeof(MainPage));
+            appWindow.SetIcon(iconPath);
+        }
+        catch
+        {
+            // Keep startup resilient if icon isn't present yet
         }
     }
 }
