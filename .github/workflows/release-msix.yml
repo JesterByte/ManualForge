@@ -21,7 +21,7 @@ jobs:
         run: dotnet restore
 
       - name: Run unit and integration tests
-        run: dotnet test --configuration Release --no-restore
+        run: dotnet test ManualForge.Tests\ManualForge.Tests.csproj --configuration Release -p:Platform=x64 --no-restore
 
   package-and-release:
     needs: test
@@ -51,7 +51,7 @@ jobs:
         shell: pwsh
         run: |
           # Replace path/properties with your WinUI 3 .csproj and packaging settings
-          dotnet publish .\ManualForge\ManualForge.csproj `
+          dotnet publish .\ManualForge.csproj `
             -c Release `
             -r win-x64 `
             -p:GenerateAppxPackageOnBuild=true `
