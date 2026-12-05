@@ -85,3 +85,4 @@ jobs:
           files: |
             ./artifacts/msix/*.msix
             ./artifacts/msix/*.msixbundle
+            ./certs/JesterByte.cer

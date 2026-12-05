@@ -2,13 +2,13 @@
   <Configurations>
     <Platform Name="ARM64" />
     <Platform Name="x64" />
-    <Platform Name="x86" />
   </Configurations>
   <Project Path="ManualForge.csproj">
     <Platform Solution="*|ARM64" Project="ARM64" />
     <Platform Solution="*|x64" Project="x64" />
-    <Platform Solution="*|x86" Project="x86" />
     <Deploy />
   </Project>
-  <Project Path="ManualForge.Tests/ManualForge.Tests.csproj" Id="9d4fbf56-9fcf-475a-b0f8-0f2576f57178" />
+  <Project Path="ManualForge.Tests/ManualForge.Tests.csproj" Id="9d4fbf56-9fcf-475a-b0f8-0f2576f57178">
+    <Platform Solution="Debug|x64" Project="x64" />
+  </Project>
 </Solution>

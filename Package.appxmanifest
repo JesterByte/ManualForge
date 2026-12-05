@@ -11,14 +11,14 @@
 
   <Identity
     Name="9087036c-f9be-40e9-b989-73ec070fa771"
-    Publisher="CN=EugineDesktop"
+    Publisher="CN=JesterByte"
     Version="1.0.0.0" />
 
   <mp:PhoneIdentity PhoneProductId="9087036c-f9be-40e9-b989-73ec070fa771" PhonePublisherId="00000000-0000-0000-0000-000000000000"/>
 
   <Properties>
     <DisplayName>ManualForge</DisplayName>
-    <PublisherDisplayName>EugineDesktop</PublisherDisplayName>
+    <PublisherDisplayName>JesterByte</PublisherDisplayName>
     <Logo>Assets\StoreLogo.png</Logo>
     <uap10:PackageIntegrity>
       <uap10:Content Enforcement="on"/>
