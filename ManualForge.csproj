@@ -7,8 +7,10 @@
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon Condition="Exists('Assets\AppIcon.ico')">Assets\AppIcon.ico</ApplicationIcon>
     <Platforms>x86;x64;ARM64</Platforms>
-    <RuntimeIdentifier Condition="'$(RuntimeIdentifier)' == ''">win-$([System.Runtime.InteropServices.RuntimeInformation]::ProcessArchitecture.ToString().ToLowerInvariant())</RuntimeIdentifier>
-    <PublishProfile Condition="Exists('Properties\PublishProfiles\win-$(Platform).pubxml')">win-$(Platform).pubxml</PublishProfile>
+    <RuntimeIdentifier Condition="'$(RuntimeIdentifier)' == ''"
+      >win-$([System.Runtime.InteropServices.RuntimeInformation]::ProcessArchitecture.ToString().ToLowerInvariant())</RuntimeIdentifier>
+    <PublishProfile Condition="Exists('Properties\PublishProfiles\win-$(Platform).pubxml')"
+      >win-$(Platform).pubxml</PublishProfile>
     <UseWinUI>true</UseWinUI>
     <WinUISDKReferences>false</WinUISDKReferences>
     <EnableMsixTooling>true</EnableMsixTooling>
@@ -19,6 +21,17 @@
     <None Remove="Views\DocumentationEditorPage.xaml" />
     <None Remove="Views\GenerateManualPage.xaml" />
     <None Remove="Views\ProjectsPage.xaml" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="ManualForge.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Remove="ManualForge.Tests\**" />
+    <EmbeddedResource Remove="ManualForge.Tests\**" />
+    <None Remove="ManualForge.Tests\**" />
+    <Page Remove="ManualForge.Tests\**" />
   </ItemGroup>
 
   <ItemGroup>
@@ -65,6 +78,9 @@
   <ItemGroup>
     <Folder Include="Data\" />
     <Folder Include="samples\" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include=".github\workflows\release-msix.yml" />
   </ItemGroup>
   <ItemGroup>
     <Content Update="Assets\ManualForge.ico">

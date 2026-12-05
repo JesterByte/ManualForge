@@ -12,14 +12,10 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace ManualForge.ViewModels;
 
-public sealed partial class DocumentationEditorViewModel : ObservableObject
+public sealed partial class DocumentationEditorViewModel(IServiceScopeFactory scopeFactory)
+    : ObservableObject
 {
-    private readonly IServiceScopeFactory _scopeFactory;
-
-    public DocumentationEditorViewModel(IServiceScopeFactory scopeFactory)
-    {
-        _scopeFactory = scopeFactory;
-    }
+    private readonly IServiceScopeFactory _scopeFactory = scopeFactory;
 
     public ObservableCollection<Scenario> Scenarios { get; } = [];
     public ObservableCollection<Step> ScenarioSteps { get; } = [];
@@ -27,53 +23,53 @@ public sealed partial class DocumentationEditorViewModel : ObservableObject
     public ObservableCollection<ProcedureStep> ProcedureSteps { get; } = [];
 
     [ObservableProperty]
-    private Project? _currentProject;
+    public partial Project? CurrentProject { get; set; }
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(CreateScenarioCommand))]
-    private Module? _selectedModule;
+    public partial Module? SelectedModule { get; set; }
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(SaveScenarioCommand))]
     [NotifyCanExecuteChangedFor(nameof(DeleteScenarioCommand))]
     [NotifyCanExecuteChangedFor(nameof(AddScenarioStepCommand))]
-    private Scenario? _selectedScenario;
+    public partial Scenario? SelectedScenario { get; set; }
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(CreateScenarioCommand))]
-    private string _newScenarioTitle = string.Empty;
+    public partial string NewScenarioTitle { get; set; } = string.Empty;
 
     [ObservableProperty]
-    private string _newScenarioDescription = string.Empty;
+    public partial string NewScenarioDescription { get; set; } = string.Empty;
 
     [ObservableProperty]
-    private bool _newScenarioIncludeLogin = true;
+    public partial bool NewScenarioIncludeLogin { get; set; } = true;
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(SaveScenarioCommand))]
-    private string _scenarioTitle = string.Empty;
+    public partial string ScenarioTitle { get; set; } = string.Empty;
 
     [ObservableProperty]
-    private string _scenarioDescription = string.Empty;
+    public partial string ScenarioDescription { get; set; } = string.Empty;
 
     [ObservableProperty]
-    private bool _scenarioIncludeLogin = true;
+    public partial bool ScenarioIncludeLogin { get; set; } = true;
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(AddScenarioStepCommand))]
-    private string _stepInstruction = string.Empty;
+    public partial string StepInstruction { get; set; } = string.Empty;
 
     [ObservableProperty]
-    private string _stepCaption = string.Empty;
+    public partial string StepCaption { get; set; } = string.Empty;
 
     [ObservableProperty]
-    private int? _stepScreenshotId;
+    public partial int? StepScreenshotId { get; set; }
 
     [ObservableProperty]
-    private string _stepScreenshotLabel = "No screenshot attached";
+    public partial string StepScreenshotLabel { get; set; } = "No screenshot attached";
 
     [ObservableProperty]
-    private Step? _editingStep;
+    public partial Step? EditingStep { get; set; }
 
     // --- Reusable Procedures ---
 
@@ -81,36 +77,36 @@ public sealed partial class DocumentationEditorViewModel : ObservableObject
     [NotifyCanExecuteChangedFor(nameof(SaveProcedureCommand))]
     [NotifyCanExecuteChangedFor(nameof(DeleteProcedureCommand))]
     [NotifyCanExecuteChangedFor(nameof(AddProcedureStepCommand))]
-    private Procedure? _selectedProcedure;
+    public partial Procedure? SelectedProcedure { get; set; }
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(SaveProcedureCommand))]
-    private string _procedureName = string.Empty;
+    public partial string ProcedureName { get; set; } = string.Empty;
 
     [ObservableProperty]
-    private string _procedureDescription = string.Empty;
+    public partial string ProcedureDescription { get; set; } = string.Empty;
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(AddProcedureStepCommand))]
-    private string _procStepInstruction = string.Empty;
+    public partial string ProcStepInstruction { get; set; } = string.Empty;
 
     [ObservableProperty]
-    private string _procStepCaption = string.Empty;
+    public partial string ProcStepCaption { get; set; } = string.Empty;
 
     [ObservableProperty]
-    private int? _procStepScreenshotId;
+    public partial int? ProcStepScreenshotId { get; set; }
 
     [ObservableProperty]
-    private string _procStepScreenshotLabel = "No screenshot attached";
+    public partial string ProcStepScreenshotLabel { get; set; } = "No screenshot attached";
 
     [ObservableProperty]
-    private string _statusMessage = "Select a project and module.";
+    public partial string StatusMessage { get; set; } = "Select a project and module.";
 
     [ObservableProperty]
-    private string? _errorMessage;
+    public partial string? ErrorMessage { get; set; }
 
     [ObservableProperty]
-    private bool _isBusy;
+    public partial bool IsBusy { get; set; }
 
     partial void OnSelectedModuleChanged(Module? value)
     {

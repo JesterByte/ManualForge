@@ -5,7 +5,7 @@ using Windows.Storage;
 
 namespace ManualForge.Services;
 
-public sealed class StoragePaths
+public sealed partial class StoragePaths
 {
     public string RootDirectory { get; }
     public string DatabasePath { get; }
@@ -14,6 +14,21 @@ public sealed class StoragePaths
     public StoragePaths()
     {
         RootDirectory = ResolveAppDataRoot();
+        DatabasePath = Path.Combine(RootDirectory, "manualforge.db");
+        ProjectsDirectory = Path.Combine(RootDirectory, "Projects");
+    }
+
+    internal StoragePaths(string rootDirectory)
+    {
+        if (string.IsNullOrWhiteSpace(rootDirectory))
+        {
+            throw new ArgumentException(
+                "Root directory cannot be null or whitespace.",
+                nameof(rootDirectory)
+            );
+        }
+
+        RootDirectory = rootDirectory;
         DatabasePath = Path.Combine(RootDirectory, "manualforge.db");
         ProjectsDirectory = Path.Combine(RootDirectory, "Projects");
     }
@@ -45,9 +60,11 @@ public sealed class StoragePaths
         Directory.CreateDirectory(ProjectsDirectory);
     }
 
-    public string GetProjectFolderName(int projectId, string projectName)
+    public static string GetProjectFolderName(int projectId, string projectName)
     {
-        string slug = Regex.Replace(projectName.ToLowerInvariant(), @"[^a-z0-9]+", "-").Trim('-');
+        string slug = NonSlugCharacterRegex()
+            .Replace(projectName.ToLowerInvariant(), "-")
+            .Trim('-');
         if (string.IsNullOrWhiteSpace(slug))
         {
             slug = "project";
@@ -93,4 +110,7 @@ public sealed class StoragePaths
 
         return fullPath;
     }
+
+    [GeneratedRegex(@"[^a-z0-9]+")]
+    private static partial Regex NonSlugCharacterRegex();
 }

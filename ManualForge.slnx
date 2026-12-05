@@ -10,4 +10,5 @@
     <Platform Solution="*|x86" Project="x86" />
     <Deploy />
   </Project>
+  <Project Path="ManualForge.Tests/ManualForge.Tests.csproj" Id="9d4fbf56-9fcf-475a-b0f8-0f2576f57178" />
 </Solution>
