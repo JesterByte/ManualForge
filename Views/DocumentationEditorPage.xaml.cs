@@ -52,11 +52,40 @@ public sealed partial class DocumentationEditorPage : Page
         }
     }
 
+    private void OpenScenarioOrder_Click(object sender, RoutedEventArgs e)
+    {
+        if (ViewModel.CurrentProject is null || ViewModel.SelectedModule is null)
+        {
+            ViewModel.ErrorMessage = "Select a project and module before reordering scenarios.";
+            return;
+        }
+
+        Frame.Navigate(
+            typeof(ScenarioOrderPage),
+            new ScenarioOrderNavigationArgs(ViewModel.CurrentProject, ViewModel.SelectedModule)
+        );
+    }
+
+    private async void AttachTemplateStepScreenshot_Click(object sender, RoutedEventArgs e)
+    {
+        var file = await PickImageFileAsync();
+        if (file is not null)
+        {
+            await ViewModel.AttachTemplateStepScreenshotAsync(file.Path);
+        }
+    }
+
     private void ClearStepScreenshot_Click(object sender, RoutedEventArgs e) =>
         ViewModel.ClearStepScreenshot();
 
     private void ResetStepForm_Click(object sender, RoutedEventArgs e) =>
         ViewModel.ResetStepDraft();
+
+    private void ClearTemplateStepScreenshot_Click(object sender, RoutedEventArgs e) =>
+        ViewModel.ClearTemplateStepScreenshot();
+
+    private void ResetTemplateStepForm_Click(object sender, RoutedEventArgs e) =>
+        ViewModel.ResetTemplateStepDraft();
 
     private void EditStep_Click(object sender, RoutedEventArgs e)
     {
@@ -66,6 +95,18 @@ public sealed partial class DocumentationEditorPage : Page
             if (step is not null)
             {
                 ViewModel.BeginEditStep(step);
+            }
+        }
+    }
+
+    private void EditTemplateStep_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button { Tag: int stepId })
+        {
+            var step = ViewModel.TemplateSteps.FirstOrDefault(s => s.Id == stepId);
+            if (step is not null)
+            {
+                ViewModel.BeginEditTemplateStep(step);
             }
         }
     }
@@ -110,36 +151,27 @@ public sealed partial class DocumentationEditorPage : Page
         }
     }
 
-    private async void AttachProcStepScreenshot_Click(object sender, RoutedEventArgs e)
-    {
-        var file = await PickImageFileAsync();
-        if (file is not null)
-        {
-            await ViewModel.AttachProcedureStepScreenshotAsync(file.Path);
-        }
-    }
-
-    private async void MoveProcStepUp_Click(object sender, RoutedEventArgs e)
+    private async void MoveTemplateStepUp_Click(object sender, RoutedEventArgs e)
     {
         if (sender is Button { Tag: int id })
         {
-            await ViewModel.MoveProcedureStepAsync(id, moveUp: true);
+            await ViewModel.MoveTemplateStepAsync(id, moveUp: true);
         }
     }
 
-    private async void MoveProcStepDown_Click(object sender, RoutedEventArgs e)
+    private async void MoveTemplateStepDown_Click(object sender, RoutedEventArgs e)
     {
         if (sender is Button { Tag: int id })
         {
-            await ViewModel.MoveProcedureStepAsync(id, moveUp: false);
+            await ViewModel.MoveTemplateStepAsync(id, moveUp: false);
         }
     }
 
-    private async void DeleteProcStep_Click(object sender, RoutedEventArgs e)
+    private async void DeleteTemplateStep_Click(object sender, RoutedEventArgs e)
     {
         if (sender is Button { Tag: int id })
         {
-            await ViewModel.DeleteProcedureStepAsync(id);
+            await ViewModel.DeleteTemplateStepAsync(id);
         }
     }
 
@@ -155,6 +187,47 @@ public sealed partial class DocumentationEditorPage : Page
         }
     }
 
+    private void NewScenarioTemplate_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        ViewModel.NewScenarioBaseTemplateId = (sender as ComboBox)?.SelectedItem is Scenario scenario
+            ? scenario.Id
+            : null;
+    }
+
+    private void ScenarioTemplate_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        ViewModel.ScenarioBaseTemplateId = (sender as ComboBox)?.SelectedItem is Scenario scenario
+            ? scenario.Id
+            : null;
+    }
+
+    private void ClearNewScenarioTemplate_Click(object sender, RoutedEventArgs e)
+    {
+        NewScenarioBaseTemplateComboBox.SelectedItem = null;
+        ViewModel.NewScenarioBaseTemplateId = null;
+    }
+
+    private void ClearScenarioTemplate_Click(object sender, RoutedEventArgs e)
+    {
+        ScenarioBaseTemplateComboBox.SelectedItem = null;
+        ViewModel.ScenarioBaseTemplateId = null;
+    }
+
+    private void ScenariosListView_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (sender is ListView { SelectedItem: Scenario scenario })
+        {
+            ViewModel.SelectedScenario = scenario;
+        }
+    }
+
+    private void TemplateScenariosListView_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (sender is ListView { SelectedItem: Scenario scenario })
+        {
+            ViewModel.SelectedTemplateScenario = scenario;
+        }
+    }
     private void GenerateManual_Click(object sender, RoutedEventArgs e)
     {
         if (ViewModel.CurrentProject is null)
@@ -169,5 +242,37 @@ public sealed partial class DocumentationEditorPage : Page
         );
 
         Frame.Navigate(typeof(GenerateManualPage), args);
+    }
+
+    private void ScenarioTitle_TextChanged(object sender, TextChangedEventArgs e)
+    {
+        if (sender is TextBox textBox)
+        {
+            ViewModel.ScenarioTitle = textBox.Text;
+        }
+    }
+
+    private void ScenarioDescription_TextChanged(object sender, TextChangedEventArgs e)
+    {
+        if (sender is TextBox textBox)
+        {
+            ViewModel.ScenarioDescription = textBox.Text;
+        }
+    }
+
+    private void TemplateScenarioTitle_TextChanged(object sender, TextChangedEventArgs e)
+    {
+        if (sender is TextBox textBox)
+        {
+            ViewModel.TemplateScenarioTitle = textBox.Text;
+        }
+    }
+
+    private void TemplateScenarioDescription_TextChanged(object sender, TextChangedEventArgs e)
+    {
+        if (sender is TextBox textBox)
+        {
+            ViewModel.TemplateScenarioDescription = textBox.Text;
+        }
     }
 }

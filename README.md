@@ -4,7 +4,7 @@
 
 ManualForge is an open-source Windows desktop application designed to simplify the creation and maintenance of user manuals.
 
-It allows users to organize documentation into projects, modules, scenarios, and step-by-step instructions, attach screenshots, reuse common procedures, and generate Microsoft Word documents using customizable DOCX templates.
+It allows users to organize documentation into projects, modules, scenarios, and step-by-step instructions, attach screenshots, reuse template scenarios, and generate Microsoft Word documents using customizable DOCX templates.
 
 ## Features
 
@@ -12,7 +12,7 @@ It allows users to organize documentation into projects, modules, scenarios, and
 - [x] Module-based user manuals
 - [x] Scenario and step management
 - [x] Screenshot attachments
-- [x] Reusable procedures and instructions (such as *System Login*)
+- [x] Reusable template scenarios and steps
 - [x] Custom DOCX templates with placeholder support
 - [x] Automatic DOCX generation
 - [x] Consistent document formatting (`Heading 1`, `Normal`, `Caption`, and aspect-ratio-scaled screenshots)
@@ -54,7 +54,7 @@ Because ManualForge is packaged with a self-signed certificate rather than a com
 ### Quick Usage
 
 1. Create a project and upload a `.docx` template—or use the ready-made sample template included at [`samples/ManualForge_Sample_Template.docx`](samples/ManualForge_Sample_Template.docx).
-2. Add modules, reusable procedures (such as `System Login`), scenarios, steps, and screenshots.
+2. Add modules, template scenarios, scenarios, steps, and screenshots.
 3. Open **Generate Manual** to export the `.docx` user manual (defaults to `Documents\ManualForge\Manuals\`).
 
 ## Template Placeholders

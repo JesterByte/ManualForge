@@ -11,7 +11,6 @@
         public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
 
         public List<Module> Modules { get; set; } = [];
-        public List<Procedure> Procedures { get; set; } = [];
         public List<Asset> Assets { get; set; } = [];
     }
 }

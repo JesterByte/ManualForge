@@ -1,4 +1,5 @@
 ﻿using System.Runtime.InteropServices.WindowsRuntime;
+using System.Security.Cryptography;
 using DocumentFormat.OpenXml;
 using DocumentFormat.OpenXml.Packaging;
 using DocumentFormat.OpenXml.Wordprocessing;
@@ -38,6 +39,10 @@ public sealed class DocumentGenerationService(ManualForgeDbContext db, StoragePa
             .Modules.AsNoTracking()
             .Include(m => m.Project)
             .Include(m => m.Scenarios.OrderBy(s => s.SortOrder).ThenBy(s => s.Id))
+                .ThenInclude(s => s.BaseTemplateScenario!)
+                    .ThenInclude(t => t.Steps.OrderBy(st => st.SortOrder).ThenBy(st => st.Id))
+                        .ThenInclude(st => st.Screenshot)
+            .Include(m => m.Scenarios)
                 .ThenInclude(s => s.Steps.OrderBy(st => st.SortOrder).ThenBy(st => st.Id))
                     .ThenInclude(st => st.Screenshot)
             .FirstOrDefaultAsync(m => m.Id == moduleId, ct)
@@ -66,65 +71,53 @@ public sealed class DocumentGenerationService(ManualForgeDbContext db, StoragePa
             );
         }
 
-        if (module.Scenarios.Count == 0)
+        List<Scenario> scenariosToGenerate = module.Scenarios.Where(s => !s.IsTemplate).ToList();
+
+        if (scenariosToGenerate.Count == 0)
         {
             throw new InvalidOperationException(
-                $"Module '{module.Name}' has no scenarios to generate."
+                $"Module '{module.Name}' has no non-template scenarios to generate."
             );
         }
 
-        Procedure? loginProcedure = null;
-        if (module.Scenarios.Any(s => s.IncludeLogin))
-        {
-            loginProcedure = await _db
-                .Procedures.AsNoTracking()
-                .Include(p => p.Steps.OrderBy(ps => ps.SortOrder).ThenBy(ps => ps.Id))
-                    .ThenInclude(ps => ps.Screenshot)
-                .FirstOrDefaultAsync(
-                    p => p.ProjectId == project.Id && p.Name == "System Login",
-                    ct
-                );
-
-            if (loginProcedure is null || loginProcedure.Steps.Count == 0)
-            {
-                throw new InvalidOperationException(
-                    $"One or more scenarios in '{module.Name}' require System Login steps, "
-                        + "but the project's 'System Login' procedure has no steps defined."
-                );
-            }
-        }
-
         var allSteps = new List<(string Instruction, string? Caption, Asset? Screenshot)>();
-        foreach (var scenario in module.Scenarios)
+        foreach (var scenario in scenariosToGenerate)
         {
-            if (scenario.IncludeLogin && loginProcedure is not null)
-            {
-                foreach (var pStep in loginProcedure.Steps)
-                {
-                    allSteps.Add((pStep.Instruction, pStep.Caption, pStep.Screenshot));
-                }
-            }
-
-            foreach (var step in scenario.Steps)
+            foreach (var step in GetEffectiveSteps(scenario))
             {
                 allSteps.Add((step.Instruction, step.Caption, step.Screenshot));
             }
         }
 
-        foreach (var item in allSteps)
+        foreach (var step in allSteps)
         {
-            if (item.Screenshot is not null)
+            if (step.Screenshot is not null)
             {
-                string assetPath = ResolveAssetPath(project, item.Screenshot);
+                string assetPath = ResolveAssetPath(project, step.Screenshot);
                 if (!File.Exists(assetPath))
                 {
                     throw new FileNotFoundException(
-                        $"Referenced screenshot file is missing on disk: {item.Screenshot.FileName}",
+                        $"Referenced screenshot file is missing on disk: {step.Screenshot.FileName}",
                         assetPath
                     );
                 }
             }
         }
+
+        //foreach (var item in allSteps)
+        //{
+        //    if (item.Screenshot is not null)
+        //    {
+        //        string assetPath = ResolveAssetPath(project, item.Screenshot);
+        //        if (!File.Exists(assetPath))
+        //        {
+        //            throw new FileNotFoundException(
+        //                $"Referenced screenshot file is missing on disk: {item.Screenshot.FileName}",
+        //                assetPath
+        //            );
+        //        }
+        //    }
+        //}
 
         string normalizedOutputPath = outputPath.EndsWith(
             ".docx",
@@ -189,14 +182,15 @@ public sealed class DocumentGenerationService(ManualForgeDbContext db, StoragePa
                 .LastOrDefault();
 
             uint nextDocPrId = 1;
+            var imageRelIdByHash = new Dictionary<string, string>(StringComparer.Ordinal);
 
             // Start module scenario content cleanly after the cover page
             InsertBeforeSection(body, trailingSectionProps, CreatePageBreakParagraph());
 
-            for (int sIdx = 0; sIdx < module.Scenarios.Count; sIdx++)
+            for (int sIdx = 0; sIdx < scenariosToGenerate.Count; sIdx++)
             {
                 ct.ThrowIfCancellationRequested();
-                Scenario scenario = module.Scenarios[sIdx];
+                Scenario scenario = scenariosToGenerate[sIdx];
 
                 if (sIdx > 0)
                 {
@@ -221,27 +215,7 @@ public sealed class DocumentGenerationService(ManualForgeDbContext db, StoragePa
 
                 int stepNumber = 1;
 
-                if (scenario.IncludeLogin && loginProcedure is not null)
-                {
-                    foreach (var pStep in loginProcedure.Steps)
-                    {
-                        await AppendInstructionStepAsync(
-                            mainPart,
-                            body,
-                            trailingSectionProps,
-                            project,
-                            stepNumber++,
-                            pStep.Instruction,
-                            pStep.Caption,
-                            pStep.Screenshot,
-                            availableStyles,
-                            () => nextDocPrId++,
-                            ct
-                        );
-                    }
-                }
-
-                foreach (var step in scenario.Steps)
+                foreach (var step in GetEffectiveSteps(scenario))
                 {
                     await AppendInstructionStepAsync(
                         mainPart,
@@ -254,12 +228,15 @@ public sealed class DocumentGenerationService(ManualForgeDbContext db, StoragePa
                         step.Screenshot,
                         availableStyles,
                         () => nextDocPrId++,
+                        imageRelIdByHash,
                         ct
                     );
                 }
+
             }
 
             mainPart.Document.Save();
+            doc.Save();
         }
         catch
         {
@@ -277,6 +254,26 @@ public sealed class DocumentGenerationService(ManualForgeDbContext db, StoragePa
         }
 
         return normalizedOutputPath;
+    }
+
+    private static IEnumerable<Step> GetEffectiveSteps(Scenario scenario)
+    {
+        if (scenario.BaseTemplateScenario is not null)
+        {
+            foreach (
+                var templateStep in scenario
+                    .BaseTemplateScenario.Steps.OrderBy(st => st.SortOrder)
+                    .ThenBy(st => st.Id)
+            )
+            {
+                yield return templateStep;
+            }
+        }
+
+        foreach (var step in scenario.Steps.OrderBy(st => st.SortOrder).ThenBy(st => st.Id))
+        {
+            yield return step;
+        }
     }
 
     private static void ApplyCoverPageMetadataInPlace(
@@ -322,18 +319,29 @@ public sealed class DocumentGenerationService(ManualForgeDbContext db, StoragePa
 
         foreach (var headerPart in mainPart.HeaderParts)
         {
-            if (headerPart.Header is not null)
+            if (
+                headerPart.Header is not null
+                && ReplaceTokensInContainer(headerPart.Header, tokenReplacements)
+            )
             {
-                containers.Add(headerPart.Header);
+                headerPart.Header.Save();
             }
         }
 
         foreach (var footerPart in mainPart.FooterParts)
         {
-            if (footerPart.Footer is not null)
+            if (
+                footerPart.Footer is not null
+                && ReplaceTokensInContainer(footerPart.Footer, tokenReplacements)
+            )
             {
-                containers.Add(footerPart.Footer);
+                footerPart.Footer.Save();
             }
+        }
+
+        if (mainPart.Document?.Body is not null)
+        {
+            ReplaceTokensInContainer(mainPart.Document.Body, tokenReplacements);
         }
 
         foreach (var root in containers)
@@ -371,6 +379,48 @@ public sealed class DocumentGenerationService(ManualForgeDbContext db, StoragePa
         }
     }
 
+    private static bool ReplaceTokensInContainer(
+        OpenXmlElement root,
+        Dictionary<string, string> tokenReplacements
+    )
+    {
+        bool modified = false;
+
+        foreach (var para in root.Descendants<W.Paragraph>())
+        {
+            foreach (var textElement in para.Descendants<W.Text>())
+            {
+                string current = textElement.Text;
+                if (string.IsNullOrEmpty(current))
+                {
+                    continue;
+                }
+
+                string updated = current;
+                foreach (var token in tokenReplacements)
+                {
+                    if (updated.Contains(token.Key, StringComparison.OrdinalIgnoreCase))
+                    {
+                        updated = updated.Replace(
+                            token.Key,
+                            token.Value,
+                            StringComparison.OrdinalIgnoreCase
+                        );
+                    }
+                }
+
+                if (!string.Equals(current, updated, StringComparison.Ordinal))
+                {
+                    textElement.Text = updated;
+                    textElement.Space = SpaceProcessingModeValues.Preserve;
+                    modified = true;
+                }
+            }
+        }
+
+        return modified;
+    }
+
     private async Task AppendInstructionStepAsync(
         MainDocumentPart mainPart,
         W.Body body,
@@ -382,6 +432,7 @@ public sealed class DocumentGenerationService(ManualForgeDbContext db, StoragePa
         Asset? screenshot,
         HashSet<string> availableStyles,
         Func<uint> allocateId,
+        Dictionary<string, string> imageRelIdByHash,
         CancellationToken ct
     )
     {
@@ -395,15 +446,21 @@ public sealed class DocumentGenerationService(ManualForgeDbContext db, StoragePa
             (uint pixelWidth, uint pixelHeight) = await GetImagePixelDimensionsAsync(imageBytes);
 
             (long widthEmu, long heightEmu) = CalculateScaledEmuSize(pixelWidth, pixelHeight);
-            PartTypeInfo partType = GetImagePartType(assetPath);
 
-            ImagePart imagePart = mainPart.AddImagePart(partType);
-            await using (var ms = new MemoryStream(imageBytes))
+            string imageHash = Convert.ToHexString(SHA256.HashData(imageBytes));
+            if (!imageRelIdByHash.TryGetValue(imageHash, out string? relId))
             {
-                imagePart.FeedData(ms);
+                PartTypeInfo partType = GetImagePartType(assetPath);
+                ImagePart imagePart = mainPart.AddImagePart(partType);
+                await using (var ms = new MemoryStream(imageBytes))
+                {
+                    imagePart.FeedData(ms);
+                }
+
+                relId = mainPart.GetIdOfPart(imagePart);
+                imageRelIdByHash[imageHash] = relId;
             }
 
-            string relId = mainPart.GetIdOfPart(imagePart);
             uint docPrId = allocateId();
             bool hasCaption = !string.IsNullOrWhiteSpace(caption);
 

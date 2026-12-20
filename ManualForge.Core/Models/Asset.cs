@@ -11,6 +11,5 @@
 
         public Project Project { get; set; } = null!;
         public List<Step> Steps { get; set; } = [];
-        public List<ProcedureStep> ProcedureSteps { get; set; } = [];
     }
 }

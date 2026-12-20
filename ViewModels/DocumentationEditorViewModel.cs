@@ -13,9 +13,10 @@ public sealed partial class DocumentationEditorViewModel(IServiceScopeFactory sc
     private readonly IServiceScopeFactory _scopeFactory = scopeFactory;
 
     public ObservableCollection<Scenario> Scenarios { get; } = [];
+    public ObservableCollection<Scenario> RegularScenarios { get; } = [];
+    public ObservableCollection<Scenario> AvailableTemplateScenarios { get; } = [];
     public ObservableCollection<Step> ScenarioSteps { get; } = [];
-    public ObservableCollection<Procedure> Procedures { get; } = [];
-    public ObservableCollection<ProcedureStep> ProcedureSteps { get; } = [];
+    public ObservableCollection<Step> TemplateSteps { get; } = [];
 
     [ObservableProperty]
     public partial Project? CurrentProject { get; set; }
@@ -30,6 +31,16 @@ public sealed partial class DocumentationEditorViewModel(IServiceScopeFactory sc
     [NotifyCanExecuteChangedFor(nameof(AddScenarioStepCommand))]
     public partial Scenario? SelectedScenario { get; set; }
 
+    public bool CanSelectBaseTemplate => SelectedScenario is { IsTemplate: false };
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(SaveTemplateScenarioCommand))]
+    [NotifyCanExecuteChangedFor(nameof(DeleteTemplateScenarioCommand))]
+    [NotifyCanExecuteChangedFor(nameof(AddTemplateStepCommand))]
+    public partial Scenario? SelectedTemplateScenario { get; set; }
+
+    // --- New Scenario Draft ---
+
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(CreateScenarioCommand))]
     public partial string NewScenarioTitle { get; set; } = string.Empty;
@@ -38,7 +49,23 @@ public sealed partial class DocumentationEditorViewModel(IServiceScopeFactory sc
     public partial string NewScenarioDescription { get; set; } = string.Empty;
 
     [ObservableProperty]
-    public partial bool NewScenarioIncludeLogin { get; set; } = true;
+    public partial int? NewScenarioBaseTemplateId { get; set; }
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(CreateTemplateScenarioCommand))]
+    public partial string NewTemplateTitle { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    public partial string NewTemplateDescription { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(SaveTemplateScenarioCommand))]
+    public partial string TemplateScenarioTitle { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    public partial string TemplateScenarioDescription { get; set; } = string.Empty;
+
+    // --- Selected Scenario Editor ---
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(SaveScenarioCommand))]
@@ -48,7 +75,9 @@ public sealed partial class DocumentationEditorViewModel(IServiceScopeFactory sc
     public partial string ScenarioDescription { get; set; } = string.Empty;
 
     [ObservableProperty]
-    public partial bool ScenarioIncludeLogin { get; set; } = true;
+    public partial int? ScenarioBaseTemplateId { get; set; }
+
+    // --- Scenario Step Editor ---
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(AddScenarioStepCommand))]
@@ -66,33 +95,21 @@ public sealed partial class DocumentationEditorViewModel(IServiceScopeFactory sc
     [ObservableProperty]
     public partial Step? EditingStep { get; set; }
 
-    // --- Reusable Procedures ---
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(AddTemplateStepCommand))]
+    public partial string TemplateStepInstruction { get; set; } = string.Empty;
 
     [ObservableProperty]
-    [NotifyCanExecuteChangedFor(nameof(SaveProcedureCommand))]
-    [NotifyCanExecuteChangedFor(nameof(DeleteProcedureCommand))]
-    [NotifyCanExecuteChangedFor(nameof(AddProcedureStepCommand))]
-    public partial Procedure? SelectedProcedure { get; set; }
+    public partial string TemplateStepCaption { get; set; } = string.Empty;
 
     [ObservableProperty]
-    [NotifyCanExecuteChangedFor(nameof(SaveProcedureCommand))]
-    public partial string ProcedureName { get; set; } = string.Empty;
+    public partial int? TemplateStepScreenshotId { get; set; }
 
     [ObservableProperty]
-    public partial string ProcedureDescription { get; set; } = string.Empty;
+    public partial string TemplateStepScreenshotLabel { get; set; } = "No screenshot attached";
 
     [ObservableProperty]
-    [NotifyCanExecuteChangedFor(nameof(AddProcedureStepCommand))]
-    public partial string ProcStepInstruction { get; set; } = string.Empty;
-
-    [ObservableProperty]
-    public partial string ProcStepCaption { get; set; } = string.Empty;
-
-    [ObservableProperty]
-    public partial int? ProcStepScreenshotId { get; set; }
-
-    [ObservableProperty]
-    public partial string ProcStepScreenshotLabel { get; set; } = "No screenshot attached";
+    public partial Step? EditingTemplateStep { get; set; }
 
     [ObservableProperty]
     public partial string StatusMessage { get; set; } = "Select a project and module.";
@@ -106,7 +123,13 @@ public sealed partial class DocumentationEditorViewModel(IServiceScopeFactory sc
     partial void OnSelectedModuleChanged(Module? value)
     {
         SelectedScenario = null;
+        SelectedTemplateScenario = null;
         ScenarioSteps.Clear();
+        TemplateSteps.Clear();
+        RegularScenarios.Clear();
+        AvailableTemplateScenarios.Clear();
+        NewScenarioBaseTemplateId = null;
+
         if (value is not null)
         {
             _ = LoadScenariosAsync(value.Id);
@@ -114,11 +137,32 @@ public sealed partial class DocumentationEditorViewModel(IServiceScopeFactory sc
         else
         {
             Scenarios.Clear();
+            RegularScenarios.Clear();
+            AvailableTemplateScenarios.Clear();
         }
+    }
+
+    partial void OnSelectedTemplateScenarioChanged(Scenario? value)
+    {
+        EditingTemplateStep = null;
+        ResetTemplateStepDraft();
+        TemplateSteps.Clear();
+
+        if (value is null)
+        {
+            TemplateScenarioTitle = string.Empty;
+            TemplateScenarioDescription = string.Empty;
+            return;
+        }
+
+        TemplateScenarioTitle = value.Title;
+        TemplateScenarioDescription = value.Description;
+        _ = LoadTemplateStepsAsync(value.Id);
     }
 
     partial void OnSelectedScenarioChanged(Scenario? value)
     {
+        OnPropertyChanged(nameof(CanSelectBaseTemplate));
         EditingStep = null;
         ResetStepDraft();
 
@@ -126,32 +170,15 @@ public sealed partial class DocumentationEditorViewModel(IServiceScopeFactory sc
         {
             ScenarioTitle = string.Empty;
             ScenarioDescription = string.Empty;
-            ScenarioIncludeLogin = true;
+            ScenarioBaseTemplateId = null;
             ScenarioSteps.Clear();
             return;
         }
 
         ScenarioTitle = value.Title;
         ScenarioDescription = value.Description;
-        ScenarioIncludeLogin = value.IncludeLogin;
+        ScenarioBaseTemplateId = value.BaseTemplateScenarioId;
         _ = LoadScenarioStepsAsync(value.Id);
-    }
-
-    partial void OnSelectedProcedureChanged(Procedure? value)
-    {
-        ResetProcedureStepDraft();
-
-        if (value is null)
-        {
-            ProcedureName = string.Empty;
-            ProcedureDescription = string.Empty;
-            ProcedureSteps.Clear();
-            return;
-        }
-
-        ProcedureName = value.Name;
-        ProcedureDescription = value.Description;
-        _ = LoadProcedureStepsAsync(value.Id);
     }
 
     public async Task InitializeForProjectAsync(
@@ -163,16 +190,14 @@ public sealed partial class DocumentationEditorViewModel(IServiceScopeFactory sc
         CurrentProject = project;
         ErrorMessage = null;
 
-        await using var scope = _scopeFactory.CreateAsyncScope();
-        var docService = scope.ServiceProvider.GetRequiredService<DocumentationService>();
-
-        // Ensure System Login exists for the project so users can immediately fill its steps
-        await docService.GetOrCreateSystemLoginProcedureAsync(project.Id, ct);
-        await LoadProceduresAsync(project.Id, ct);
-
         if (initialModule is not null)
         {
             SelectedModule = initialModule;
+        }
+
+        if (SelectedModule is not null)
+        {
+            await LoadScenariosAsync(SelectedModule.Id, ct);
         }
     }
 
@@ -184,16 +209,34 @@ public sealed partial class DocumentationEditorViewModel(IServiceScopeFactory sc
             var docService = scope.ServiceProvider.GetRequiredService<DocumentationService>();
             var list = await docService.GetScenariosAsync(moduleId, ct);
 
-            int? prevId = SelectedScenario?.Id;
+            int? previousScenarioId = SelectedScenario?.Id;
+            int? previousTemplateId = SelectedTemplateScenario?.Id;
             Scenarios.Clear();
+            RegularScenarios.Clear();
+            AvailableTemplateScenarios.Clear();
+
             foreach (var s in list)
             {
                 Scenarios.Add(s);
+                if (s.IsTemplate)
+                {
+                    AvailableTemplateScenarios.Add(s);
+                }
+                else
+                {
+                    RegularScenarios.Add(s);
+                }
             }
 
-            SelectedScenario = prevId.HasValue
-                ? Scenarios.FirstOrDefault(s => s.Id == prevId.Value)
-                : Scenarios.FirstOrDefault();
+            SelectedScenario = previousScenarioId.HasValue
+                ? RegularScenarios.FirstOrDefault(s => s.Id == previousScenarioId.Value)
+                    ?? RegularScenarios.FirstOrDefault()
+                : RegularScenarios.FirstOrDefault();
+
+            SelectedTemplateScenario = previousTemplateId.HasValue
+                ? AvailableTemplateScenarios.FirstOrDefault(s => s.Id == previousTemplateId.Value)
+                    ?? AvailableTemplateScenarios.FirstOrDefault()
+                : AvailableTemplateScenarios.FirstOrDefault();
         }
         catch (Exception ex)
         {
@@ -213,6 +256,26 @@ public sealed partial class DocumentationEditorViewModel(IServiceScopeFactory sc
             foreach (var step in list)
             {
                 ScenarioSteps.Add(step);
+            }
+        }
+        catch (Exception ex)
+        {
+            ErrorMessage = ex.Message;
+        }
+    }
+
+    public async Task LoadTemplateStepsAsync(int templateId, CancellationToken ct = default)
+    {
+        try
+        {
+            await using var scope = _scopeFactory.CreateAsyncScope();
+            var docService = scope.ServiceProvider.GetRequiredService<DocumentationService>();
+            var steps = await docService.GetScenarioStepsAsync(templateId, ct);
+
+            TemplateSteps.Clear();
+            foreach (var step in steps)
+            {
+                TemplateSteps.Add(step);
             }
         }
         catch (Exception ex)
@@ -243,13 +306,14 @@ public sealed partial class DocumentationEditorViewModel(IServiceScopeFactory sc
                 SelectedModule.Id,
                 NewScenarioTitle,
                 NewScenarioDescription,
-                NewScenarioIncludeLogin,
+                isTemplate: false,
+                baseTemplateScenarioId: NewScenarioBaseTemplateId,
                 ct
             );
 
             NewScenarioTitle = string.Empty;
             NewScenarioDescription = string.Empty;
-            NewScenarioIncludeLogin = true;
+            NewScenarioBaseTemplateId = null;
 
             await LoadScenariosAsync(SelectedModule.Id, ct);
             SelectedScenario = Scenarios.FirstOrDefault(s => s.Id == created.Id);
@@ -265,13 +329,129 @@ public sealed partial class DocumentationEditorViewModel(IServiceScopeFactory sc
         }
     }
 
+    private bool CanCreateTemplateScenario() =>
+        !IsBusy && SelectedModule is not null && !string.IsNullOrWhiteSpace(NewTemplateTitle);
+
+    [RelayCommand(CanExecute = nameof(CanCreateTemplateScenario))]
+    public async Task CreateTemplateScenarioAsync(CancellationToken ct = default)
+    {
+        if (SelectedModule is null)
+        {
+            return;
+        }
+
+        IsBusy = true;
+        ErrorMessage = null;
+
+        try
+        {
+            await using var scope = _scopeFactory.CreateAsyncScope();
+            var docService = scope.ServiceProvider.GetRequiredService<DocumentationService>();
+            Scenario created = await docService.CreateScenarioAsync(
+                SelectedModule.Id,
+                NewTemplateTitle,
+                NewTemplateDescription,
+                isTemplate: true,
+                baseTemplateScenarioId: null,
+                ct
+            );
+
+            NewTemplateTitle = string.Empty;
+            NewTemplateDescription = string.Empty;
+
+            await LoadScenariosAsync(SelectedModule.Id, ct);
+            SelectedTemplateScenario = AvailableTemplateScenarios.FirstOrDefault(s => s.Id == created.Id);
+            StatusMessage = $"Created template scenario '{created.Title}'.";
+        }
+        catch (Exception ex)
+        {
+            ErrorMessage = ex.Message;
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    private bool CanSaveTemplateScenario() =>
+        !IsBusy && SelectedTemplateScenario is not null && !string.IsNullOrWhiteSpace(TemplateScenarioTitle);
+
+    [RelayCommand(CanExecute = nameof(CanSaveTemplateScenario))]
+    public async Task SaveTemplateScenarioAsync(CancellationToken ct = default)
+    {
+        if (SelectedTemplateScenario is null || SelectedModule is null)
+        {
+            return;
+        }
+
+        IsBusy = true;
+        ErrorMessage = null;
+        try
+        {
+            int templateId = SelectedTemplateScenario.Id;
+            await using var scope = _scopeFactory.CreateAsyncScope();
+            var docService = scope.ServiceProvider.GetRequiredService<DocumentationService>();
+            await docService.UpdateScenarioAsync(
+                templateId,
+                TemplateScenarioTitle,
+                TemplateScenarioDescription,
+                isTemplate: true,
+                baseTemplateScenarioId: null,
+                ct
+            );
+
+            await LoadScenariosAsync(SelectedModule.Id, ct);
+            SelectedTemplateScenario = AvailableTemplateScenarios.FirstOrDefault(t => t.Id == templateId);
+            StatusMessage = "Template scenario saved.";
+        }
+        catch (Exception ex)
+        {
+            ErrorMessage = ex.Message;
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    private bool CanDeleteTemplateScenario() => !IsBusy && SelectedTemplateScenario is not null;
+
+    [RelayCommand(CanExecute = nameof(CanDeleteTemplateScenario))]
+    public async Task DeleteTemplateScenarioAsync(CancellationToken ct = default)
+    {
+        if (SelectedTemplateScenario is null || SelectedModule is null)
+        {
+            return;
+        }
+
+        IsBusy = true;
+        ErrorMessage = null;
+        try
+        {
+            await using var scope = _scopeFactory.CreateAsyncScope();
+            var docService = scope.ServiceProvider.GetRequiredService<DocumentationService>();
+            await docService.DeleteScenarioAsync(SelectedTemplateScenario.Id, ct);
+            SelectedTemplateScenario = null;
+            await LoadScenariosAsync(SelectedModule.Id, ct);
+            StatusMessage = "Template scenario deleted.";
+        }
+        catch (Exception ex)
+        {
+            ErrorMessage = ex.Message;
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
     private bool CanSaveScenario() =>
-        !IsBusy && SelectedScenario is not null && !string.IsNullOrWhiteSpace(ScenarioTitle);
+        !IsBusy && SelectedScenario is { IsTemplate: false } && !string.IsNullOrWhiteSpace(ScenarioTitle);
 
     [RelayCommand(CanExecute = nameof(CanSaveScenario))]
     public async Task SaveScenarioAsync(CancellationToken ct = default)
     {
-        if (SelectedScenario is null || SelectedModule is null)
+        if (SelectedScenario is not { IsTemplate: false } || SelectedModule is null)
         {
             return;
         }
@@ -288,12 +468,13 @@ public sealed partial class DocumentationEditorViewModel(IServiceScopeFactory sc
                 scenarioId,
                 ScenarioTitle,
                 ScenarioDescription,
-                ScenarioIncludeLogin,
+                isTemplate: false,
+                baseTemplateScenarioId: ScenarioBaseTemplateId,
                 ct
             );
 
             await LoadScenariosAsync(SelectedModule.Id, ct);
-            SelectedScenario = Scenarios.FirstOrDefault(s => s.Id == scenarioId);
+            SelectedScenario = RegularScenarios.FirstOrDefault(s => s.Id == scenarioId);
             StatusMessage = "Scenario saved.";
         }
         catch (Exception ex)
@@ -306,12 +487,12 @@ public sealed partial class DocumentationEditorViewModel(IServiceScopeFactory sc
         }
     }
 
-    private bool CanDeleteScenario() => !IsBusy && SelectedScenario is not null;
+    private bool CanDeleteScenario() => !IsBusy && SelectedScenario is { IsTemplate: false };
 
     [RelayCommand(CanExecute = nameof(CanDeleteScenario))]
     public async Task DeleteScenarioAsync(CancellationToken ct = default)
     {
-        if (SelectedScenario is null || SelectedModule is null)
+        if (SelectedScenario is not { IsTemplate: false } || SelectedModule is null)
         {
             return;
         }
@@ -351,13 +532,44 @@ public sealed partial class DocumentationEditorViewModel(IServiceScopeFactory sc
         await LoadScenariosAsync(SelectedModule.Id, ct);
     }
 
+    public async Task SaveScenarioOrderAsync(
+        IReadOnlyList<int> orderedScenarioIds,
+        CancellationToken ct = default
+    )
+    {
+        if (SelectedModule is null)
+        {
+            return;
+        }
+
+        IsBusy = true;
+        ErrorMessage = null;
+
+        try
+        {
+            await using var scope = _scopeFactory.CreateAsyncScope();
+            var docService = scope.ServiceProvider.GetRequiredService<DocumentationService>();
+            await docService.ReorderScenariosAsync(SelectedModule.Id, orderedScenarioIds, ct);
+            await LoadScenariosAsync(SelectedModule.Id, ct);
+            StatusMessage = "Scenario order saved.";
+        }
+        catch (Exception ex)
+        {
+            ErrorMessage = ex.Message;
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
     private bool CanAddScenarioStep() =>
-        !IsBusy && SelectedScenario is not null && !string.IsNullOrWhiteSpace(StepInstruction);
+        !IsBusy && SelectedScenario is { IsTemplate: false } && !string.IsNullOrWhiteSpace(StepInstruction);
 
     [RelayCommand(CanExecute = nameof(CanAddScenarioStep))]
     public async Task AddScenarioStepAsync(CancellationToken ct = default)
     {
-        if (SelectedScenario is null)
+        if (SelectedScenario is not { IsTemplate: false })
         {
             return;
         }
@@ -372,7 +584,8 @@ public sealed partial class DocumentationEditorViewModel(IServiceScopeFactory sc
 
             if (EditingStep is not null)
             {
-                await docService.UpdateStepAsync(
+                await docService.UpdateScenarioStepAsync(
+                    SelectedScenario.Id,
                     EditingStep.Id,
                     StepInstruction,
                     StepCaption,
@@ -405,6 +618,129 @@ public sealed partial class DocumentationEditorViewModel(IServiceScopeFactory sc
         {
             IsBusy = false;
         }
+    }
+
+    private bool CanAddTemplateStep() =>
+        !IsBusy && SelectedTemplateScenario is not null && !string.IsNullOrWhiteSpace(TemplateStepInstruction);
+
+    [RelayCommand(CanExecute = nameof(CanAddTemplateStep))]
+    public async Task AddTemplateStepAsync(CancellationToken ct = default)
+    {
+        if (SelectedTemplateScenario is null)
+        {
+            return;
+        }
+
+        IsBusy = true;
+        ErrorMessage = null;
+        try
+        {
+            await using var scope = _scopeFactory.CreateAsyncScope();
+            var docService = scope.ServiceProvider.GetRequiredService<DocumentationService>();
+
+            if (EditingTemplateStep is not null)
+            {
+                await docService.UpdateTemplateStepAsync(
+                    SelectedTemplateScenario.Id,
+                    EditingTemplateStep.Id,
+                    TemplateStepInstruction,
+                    TemplateStepCaption,
+                    TemplateStepScreenshotId,
+                    ct
+                );
+                StatusMessage = "Template step updated.";
+            }
+            else
+            {
+                await docService.AddTemplateStepAsync(
+                    SelectedTemplateScenario.Id,
+                    TemplateStepInstruction,
+                    TemplateStepCaption,
+                    TemplateStepScreenshotId,
+                    ct
+                );
+                StatusMessage = "Template step added.";
+            }
+
+            ResetTemplateStepDraft();
+            await LoadTemplateStepsAsync(SelectedTemplateScenario.Id, ct);
+        }
+        catch (Exception ex)
+        {
+            ErrorMessage = ex.Message;
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    public void BeginEditTemplateStep(Step step)
+    {
+        EditingTemplateStep = step;
+        TemplateStepInstruction = step.Instruction;
+        TemplateStepCaption = step.Caption ?? string.Empty;
+        TemplateStepScreenshotId = step.ScreenshotId;
+        TemplateStepScreenshotLabel = step.Screenshot is not null
+            ? $"Screenshot: {step.Screenshot.FileName}"
+            : "No screenshot attached";
+    }
+
+    public void ClearTemplateStepScreenshot()
+    {
+        TemplateStepScreenshotId = null;
+        TemplateStepScreenshotLabel = "No screenshot attached";
+    }
+
+    public void ResetTemplateStepDraft()
+    {
+        EditingTemplateStep = null;
+        TemplateStepInstruction = string.Empty;
+        TemplateStepCaption = string.Empty;
+        TemplateStepScreenshotId = null;
+        TemplateStepScreenshotLabel = "No screenshot attached";
+    }
+
+    public async Task AttachTemplateStepScreenshotAsync(string filePath, CancellationToken ct = default)
+    {
+        if (CurrentProject is null)
+        {
+            return;
+        }
+
+        await using var scope = _scopeFactory.CreateAsyncScope();
+        var docService = scope.ServiceProvider.GetRequiredService<DocumentationService>();
+        Asset asset = await docService.ImportScreenshotAsync(CurrentProject.Id, filePath, ct);
+        TemplateStepScreenshotId = asset.Id;
+        TemplateStepScreenshotLabel = $"Screenshot: {asset.FileName}";
+        StatusMessage = $"Uploaded '{asset.FileName}'.";
+    }
+
+    public async Task MoveTemplateStepAsync(int stepId, bool moveUp, CancellationToken ct = default)
+    {
+        if (SelectedTemplateScenario is null)
+        {
+            return;
+        }
+
+        await using var scope = _scopeFactory.CreateAsyncScope();
+        var docService = scope.ServiceProvider.GetRequiredService<DocumentationService>();
+        await docService.MoveTemplateStepAsync(SelectedTemplateScenario.Id, stepId, moveUp, ct);
+        await LoadTemplateStepsAsync(SelectedTemplateScenario.Id, ct);
+    }
+
+    public async Task DeleteTemplateStepAsync(int stepId, CancellationToken ct = default)
+    {
+        if (SelectedTemplateScenario is null)
+        {
+            return;
+        }
+
+        await using var scope = _scopeFactory.CreateAsyncScope();
+        var docService = scope.ServiceProvider.GetRequiredService<DocumentationService>();
+        await docService.DeleteTemplateStepAsync(SelectedTemplateScenario.Id, stepId, ct);
+        await LoadTemplateStepsAsync(SelectedTemplateScenario.Id, ct);
+        StatusMessage = "Template step deleted.";
     }
 
     public void BeginEditStep(Step step)
@@ -450,225 +786,29 @@ public sealed partial class DocumentationEditorViewModel(IServiceScopeFactory sc
 
     public async Task DeleteScenarioStepAsync(int stepId, CancellationToken ct = default)
     {
-        if (SelectedScenario is null)
+        if (SelectedScenario is not { IsTemplate: false })
         {
             return;
         }
 
         await using var scope = _scopeFactory.CreateAsyncScope();
         var docService = scope.ServiceProvider.GetRequiredService<DocumentationService>();
-        await docService.DeleteStepAsync(stepId, ct);
+        await docService.DeleteScenarioStepAsync(SelectedScenario.Id, stepId, ct);
         await LoadScenarioStepsAsync(SelectedScenario.Id, ct);
         StatusMessage = "Step deleted.";
     }
 
     public async Task MoveScenarioStepAsync(int stepId, bool moveUp, CancellationToken ct = default)
     {
-        if (SelectedScenario is null)
+        if (SelectedScenario is not { IsTemplate: false })
         {
             return;
         }
 
         await using var scope = _scopeFactory.CreateAsyncScope();
         var docService = scope.ServiceProvider.GetRequiredService<DocumentationService>();
-        await docService.MoveStepAsync(stepId, moveUp, ct);
+        await docService.MoveScenarioStepAsync(SelectedScenario.Id, stepId, moveUp, ct);
         await LoadScenarioStepsAsync(SelectedScenario.Id, ct);
     }
 
-    // --- Procedures ---
-
-    public async Task LoadProceduresAsync(int projectId, CancellationToken ct = default)
-    {
-        try
-        {
-            await using var scope = _scopeFactory.CreateAsyncScope();
-            var docService = scope.ServiceProvider.GetRequiredService<DocumentationService>();
-            var list = await docService.GetProceduresAsync(projectId, ct);
-
-            int? prevId = SelectedProcedure?.Id;
-            Procedures.Clear();
-            foreach (var p in list)
-            {
-                Procedures.Add(p);
-            }
-
-            SelectedProcedure = prevId.HasValue
-                ? Procedures.FirstOrDefault(p => p.Id == prevId.Value)
-                : Procedures.FirstOrDefault();
-        }
-        catch (Exception ex)
-        {
-            ErrorMessage = ex.Message;
-        }
-    }
-
-    public async Task LoadProcedureStepsAsync(int procedureId, CancellationToken ct = default)
-    {
-        try
-        {
-            await using var scope = _scopeFactory.CreateAsyncScope();
-            var docService = scope.ServiceProvider.GetRequiredService<DocumentationService>();
-            var list = await docService.GetProcedureStepsAsync(procedureId, ct);
-
-            ProcedureSteps.Clear();
-            foreach (var s in list)
-            {
-                ProcedureSteps.Add(s);
-            }
-        }
-        catch (Exception ex)
-        {
-            ErrorMessage = ex.Message;
-        }
-    }
-
-    private bool CanSaveProcedure() =>
-        !IsBusy && SelectedProcedure is not null && !string.IsNullOrWhiteSpace(ProcedureName);
-
-    [RelayCommand(CanExecute = nameof(CanSaveProcedure))]
-    public async Task SaveProcedureAsync(CancellationToken ct = default)
-    {
-        if (SelectedProcedure is null || CurrentProject is null)
-        {
-            return;
-        }
-
-        IsBusy = true;
-        ErrorMessage = null;
-
-        try
-        {
-            int procId = SelectedProcedure.Id;
-            await using var scope = _scopeFactory.CreateAsyncScope();
-            var docService = scope.ServiceProvider.GetRequiredService<DocumentationService>();
-            await docService.UpdateProcedureAsync(procId, ProcedureName, ProcedureDescription, ct);
-            await LoadProceduresAsync(CurrentProject.Id, ct);
-            SelectedProcedure = Procedures.FirstOrDefault(p => p.Id == procId);
-            StatusMessage = "Procedure saved.";
-        }
-        catch (Exception ex)
-        {
-            ErrorMessage = ex.Message;
-        }
-        finally
-        {
-            IsBusy = false;
-        }
-    }
-
-    private bool CanDeleteProcedure() =>
-        !IsBusy && SelectedProcedure is not null && SelectedProcedure.Name != "System Login";
-
-    [RelayCommand(CanExecute = nameof(CanDeleteProcedure))]
-    public async Task DeleteProcedureAsync(CancellationToken ct = default)
-    {
-        if (SelectedProcedure is null || CurrentProject is null)
-        {
-            return;
-        }
-
-        await using var scope = _scopeFactory.CreateAsyncScope();
-        var docService = scope.ServiceProvider.GetRequiredService<DocumentationService>();
-        await docService.DeleteProcedureAsync(SelectedProcedure.Id, ct);
-        SelectedProcedure = null;
-        await LoadProceduresAsync(CurrentProject.Id, ct);
-        StatusMessage = "Procedure deleted.";
-    }
-
-    private bool CanAddProcedureStep() =>
-        !IsBusy && SelectedProcedure is not null && !string.IsNullOrWhiteSpace(ProcStepInstruction);
-
-    [RelayCommand(CanExecute = nameof(CanAddProcedureStep))]
-    public async Task AddProcedureStepAsync(CancellationToken ct = default)
-    {
-        if (SelectedProcedure is null)
-        {
-            return;
-        }
-
-        IsBusy = true;
-        ErrorMessage = null;
-
-        try
-        {
-            await using var scope = _scopeFactory.CreateAsyncScope();
-            var docService = scope.ServiceProvider.GetRequiredService<DocumentationService>();
-            await docService.AddProcedureStepAsync(
-                SelectedProcedure.Id,
-                ProcStepInstruction,
-                ProcStepCaption,
-                ProcStepScreenshotId,
-                ct
-            );
-
-            ResetProcedureStepDraft();
-            await LoadProcedureStepsAsync(SelectedProcedure.Id, ct);
-            StatusMessage = "Procedure step added.";
-        }
-        catch (Exception ex)
-        {
-            ErrorMessage = ex.Message;
-        }
-        finally
-        {
-            IsBusy = false;
-        }
-    }
-
-    public async Task AttachProcedureStepScreenshotAsync(
-        string filePath,
-        CancellationToken ct = default
-    )
-    {
-        if (CurrentProject is null)
-        {
-            return;
-        }
-
-        await using var scope = _scopeFactory.CreateAsyncScope();
-        var docService = scope.ServiceProvider.GetRequiredService<DocumentationService>();
-        Asset asset = await docService.ImportScreenshotAsync(CurrentProject.Id, filePath, ct);
-        ProcStepScreenshotId = asset.Id;
-        ProcStepScreenshotLabel = $"Screenshot: {asset.FileName}";
-        StatusMessage = $"Uploaded '{asset.FileName}'.";
-    }
-
-    public void ResetProcedureStepDraft()
-    {
-        ProcStepInstruction = string.Empty;
-        ProcStepCaption = string.Empty;
-        ProcStepScreenshotId = null;
-        ProcStepScreenshotLabel = "No screenshot attached";
-    }
-
-    public async Task DeleteProcedureStepAsync(int stepId, CancellationToken ct = default)
-    {
-        if (SelectedProcedure is null)
-        {
-            return;
-        }
-
-        await using var scope = _scopeFactory.CreateAsyncScope();
-        var docService = scope.ServiceProvider.GetRequiredService<DocumentationService>();
-        await docService.DeleteProcedureStepAsync(stepId, ct);
-        await LoadProcedureStepsAsync(SelectedProcedure.Id, ct);
-        StatusMessage = "Procedure step deleted.";
-    }
-
-    public async Task MoveProcedureStepAsync(
-        int stepId,
-        bool moveUp,
-        CancellationToken ct = default
-    )
-    {
-        if (SelectedProcedure is null)
-        {
-            return;
-        }
-
-        await using var scope = _scopeFactory.CreateAsyncScope();
-        var docService = scope.ServiceProvider.GetRequiredService<DocumentationService>();
-        await docService.MoveProcedureStepAsync(stepId, moveUp, ct);
-        await LoadProcedureStepsAsync(SelectedProcedure.Id, ct);
-    }
 }

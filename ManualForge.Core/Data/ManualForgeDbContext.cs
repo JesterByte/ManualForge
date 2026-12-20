@@ -10,8 +10,6 @@ public sealed partial class ManualForgeDbContext(DbContextOptions<ManualForgeDbC
     public DbSet<Module> Modules => Set<Module>();
     public DbSet<Scenario> Scenarios => Set<Scenario>();
     public DbSet<Step> Steps => Set<Step>();
-    public DbSet<Procedure> Procedures => Set<Procedure>();
-    public DbSet<ProcedureStep> ProcedureSteps => Set<ProcedureStep>();
     public DbSet<Asset> Assets => Set<Asset>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -30,16 +28,11 @@ public sealed partial class ManualForgeDbContext(DbContextOptions<ManualForgeDbC
                 .OnDelete(DeleteBehavior.Cascade);
 
             entity
-                .HasMany(e => e.Procedures)
-                .WithOne(e => e.Project)
-                .HasForeignKey(e => e.ProjectId)
-                .OnDelete(DeleteBehavior.Cascade);
-
-            entity
                 .HasMany(e => e.Assets)
                 .WithOne(e => e.Project)
                 .HasForeignKey(e => e.ProjectId)
                 .OnDelete(DeleteBehavior.Cascade);
+
         });
 
         modelBuilder.Entity<Module>(entity =>
@@ -60,6 +53,14 @@ public sealed partial class ManualForgeDbContext(DbContextOptions<ManualForgeDbC
             entity.HasKey(e => e.Id);
             entity.Property(e => e.Title).HasMaxLength(250).IsRequired();
             entity.HasIndex(e => new { e.ModuleId, e.SortOrder });
+            entity.HasIndex(e => new { e.ModuleId, e.IsTemplate });
+            entity.HasIndex(e => e.BaseTemplateScenarioId);
+
+            entity
+                .HasOne(e => e.BaseTemplateScenario)
+                .WithMany(e => e.DerivedScenarios)
+                .HasForeignKey(e => e.BaseTemplateScenarioId)
+                .OnDelete(DeleteBehavior.SetNull);
 
             entity
                 .HasMany(e => e.Steps)
@@ -78,33 +79,6 @@ public sealed partial class ManualForgeDbContext(DbContextOptions<ManualForgeDbC
             entity
                 .HasOne(e => e.Screenshot)
                 .WithMany(e => e.Steps)
-                .HasForeignKey(e => e.ScreenshotId)
-                .OnDelete(DeleteBehavior.SetNull);
-        });
-
-        modelBuilder.Entity<Procedure>(entity =>
-        {
-            entity.HasKey(e => e.Id);
-            entity.Property(e => e.Name).HasMaxLength(200).IsRequired();
-            entity.HasIndex(e => e.ProjectId);
-
-            entity
-                .HasMany(e => e.Steps)
-                .WithOne(e => e.Procedure)
-                .HasForeignKey(e => e.ProcedureId)
-                .OnDelete(DeleteBehavior.Cascade);
-        });
-
-        modelBuilder.Entity<ProcedureStep>(entity =>
-        {
-            entity.HasKey(e => e.Id);
-            entity.Property(e => e.Instruction).IsRequired();
-            entity.HasIndex(e => new { e.ProcedureId, e.SortOrder });
-            entity.HasIndex(e => e.ScreenshotId);
-
-            entity
-                .HasOne(e => e.Screenshot)
-                .WithMany(e => e.ProcedureSteps)
                 .HasForeignKey(e => e.ScreenshotId)
                 .OnDelete(DeleteBehavior.SetNull);
         });

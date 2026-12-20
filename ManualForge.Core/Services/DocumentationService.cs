@@ -19,221 +19,7 @@ public sealed class DocumentationService(ManualForgeDbContext db, StoragePaths s
     private readonly ManualForgeDbContext _db = db;
     private readonly StoragePaths _storagePaths = storagePaths;
 
-    // --- Reusable Procedures (System Login + others) ---
-
-    public async Task<Procedure> GetOrCreateSystemLoginProcedureAsync(
-        int projectId,
-        CancellationToken ct = default
-    )
-    {
-        var existing = await _db
-            .Procedures.Include(p => p.Steps.OrderBy(s => s.SortOrder).ThenBy(s => s.Id))
-                .ThenInclude(s => s.Screenshot)
-            .FirstOrDefaultAsync(p => p.ProjectId == projectId && p.Name == "System Login", ct);
-
-        if (existing is not null)
-        {
-            return existing;
-        }
-
-        var procedure = new Procedure
-        {
-            ProjectId = projectId,
-            Name = "System Login",
-            Description =
-                "Standard login steps inserted automatically when a scenario enables login instructions.",
-        };
-
-        _db.Procedures.Add(procedure);
-        await _db.SaveChangesAsync(ct);
-        return procedure;
-    }
-
-    public async Task<List<Procedure>> GetProceduresAsync(
-        int projectId,
-        CancellationToken ct = default
-    )
-    {
-        return await _db
-            .Procedures.AsNoTracking()
-            .Where(p => p.ProjectId == projectId)
-            .OrderBy(p => p.Name == "System Login" ? 0 : 1)
-            .ThenBy(p => p.Name)
-            .ToListAsync(ct);
-    }
-
-    public async Task<Procedure> CreateProcedureAsync(
-        int projectId,
-        string name,
-        string description,
-        CancellationToken ct = default
-    )
-    {
-        if (string.IsNullOrWhiteSpace(name))
-        {
-            throw new ArgumentException("Procedure name is required.", nameof(name));
-        }
-
-        var procedure = new Procedure
-        {
-            ProjectId = projectId,
-            Name = name.Trim(),
-            Description = description?.Trim() ?? string.Empty,
-        };
-
-        _db.Procedures.Add(procedure);
-        await _db.SaveChangesAsync(ct);
-        return procedure;
-    }
-
-    public async Task UpdateProcedureAsync(
-        int procedureId,
-        string name,
-        string description,
-        CancellationToken ct = default
-    )
-    {
-        if (string.IsNullOrWhiteSpace(name))
-        {
-            throw new ArgumentException("Procedure name is required.", nameof(name));
-        }
-
-        var procedure = await _db.Procedures.FirstOrDefaultAsync(p => p.Id == procedureId, ct)
-            ?? throw new InvalidOperationException($"Procedure {procedureId} was not found.");
-
-        procedure.Name = name.Trim();
-        procedure.Description = description?.Trim() ?? string.Empty;
-        await _db.SaveChangesAsync(ct);
-    }
-
-    public async Task DeleteProcedureAsync(int procedureId, CancellationToken ct = default)
-    {
-        var procedure = await _db.Procedures.FirstOrDefaultAsync(p => p.Id == procedureId, ct);
-        if (procedure is null)
-        {
-            return;
-        }
-
-        _db.Procedures.Remove(procedure);
-        await _db.SaveChangesAsync(ct);
-    }
-
-    public async Task<List<ProcedureStep>> GetProcedureStepsAsync(
-        int procedureId,
-        CancellationToken ct = default
-    )
-    {
-        return await _db
-            .ProcedureSteps.AsNoTracking()
-            .Include(s => s.Screenshot)
-            .Where(s => s.ProcedureId == procedureId)
-            .OrderBy(s => s.SortOrder)
-            .ThenBy(s => s.Id)
-            .ToListAsync(ct);
-    }
-
-    public async Task<ProcedureStep> AddProcedureStepAsync(
-        int procedureId,
-        string instruction,
-        string? caption,
-        int? screenshotId,
-        CancellationToken ct = default
-    )
-    {
-        if (string.IsNullOrWhiteSpace(instruction))
-        {
-            throw new ArgumentException("Step instruction is required.", nameof(instruction));
-        }
-
-        int nextSort = await _db
-            .ProcedureSteps.Where(s => s.ProcedureId == procedureId)
-            .Select(s => (int?)s.SortOrder)
-            .MaxAsync(ct)
-            ?? 0;
-
-        var step = new ProcedureStep
-        {
-            ProcedureId = procedureId,
-            Instruction = instruction.Trim(),
-            Caption = string.IsNullOrWhiteSpace(caption) ? null : caption.Trim(),
-            ScreenshotId = screenshotId,
-            SortOrder = nextSort + 1,
-        };
-
-        _db.ProcedureSteps.Add(step);
-        await _db.SaveChangesAsync(ct);
-        return step;
-    }
-
-    public async Task UpdateProcedureStepAsync(
-        int stepId,
-        string instruction,
-        string? caption,
-        int? screenshotId,
-        CancellationToken ct = default
-    )
-    {
-        if (string.IsNullOrWhiteSpace(instruction))
-        {
-            throw new ArgumentException("Step instruction is required.", nameof(instruction));
-        }
-
-        var step = await _db.ProcedureSteps.FirstOrDefaultAsync(s => s.Id == stepId, ct)
-            ?? throw new InvalidOperationException($"Procedure step {stepId} was not found.");
-
-        step.Instruction = instruction.Trim();
-        step.Caption = string.IsNullOrWhiteSpace(caption) ? null : caption.Trim();
-        step.ScreenshotId = screenshotId;
-        await _db.SaveChangesAsync(ct);
-    }
-
-    public async Task DeleteProcedureStepAsync(int stepId, CancellationToken ct = default)
-    {
-        var step = await _db.ProcedureSteps.FirstOrDefaultAsync(s => s.Id == stepId, ct);
-        if (step is null)
-        {
-            return;
-        }
-
-        _db.ProcedureSteps.Remove(step);
-        await _db.SaveChangesAsync(ct);
-    }
-
-    public async Task MoveProcedureStepAsync(
-        int stepId,
-        bool moveUp,
-        CancellationToken ct = default
-    )
-    {
-        var step = await _db.ProcedureSteps.FirstOrDefaultAsync(s => s.Id == stepId, ct);
-        if (step is null)
-        {
-            return;
-        }
-
-        var steps = await _db
-            .ProcedureSteps.Where(s => s.ProcedureId == step.ProcedureId)
-            .OrderBy(s => s.SortOrder)
-            .ThenBy(s => s.Id)
-            .ToListAsync(ct);
-
-        int idx = steps.FindIndex(s => s.Id == stepId);
-        int targetIdx = moveUp ? idx - 1 : idx + 1;
-        if (idx < 0 || targetIdx < 0 || targetIdx >= steps.Count)
-        {
-            return;
-        }
-
-        (steps[idx], steps[targetIdx]) = (steps[targetIdx], steps[idx]);
-        for (int i = 0; i < steps.Count; i++)
-        {
-            steps[i].SortOrder = i + 1;
-        }
-
-        await _db.SaveChangesAsync(ct);
-    }
-
-    // --- Scenarios ---
+    // --- Scenarios & Template Scenarios ---
 
     public async Task<List<Scenario>> GetScenariosAsync(
         int moduleId,
@@ -242,8 +28,23 @@ public sealed class DocumentationService(ManualForgeDbContext db, StoragePaths s
     {
         return await _db
             .Scenarios.AsNoTracking()
+            .Include(s => s.BaseTemplateScenario)
             .Include(s => s.Steps)
             .Where(s => s.ModuleId == moduleId)
+            .OrderBy(s => s.SortOrder)
+            .ThenBy(s => s.Id)
+            .ToListAsync(ct);
+    }
+
+    public async Task<List<Scenario>> GetTemplateScenariosAsync(
+        int moduleId,
+        CancellationToken ct = default
+    )
+    {
+        return await _db
+            .Scenarios.AsNoTracking()
+            .Include(s => s.Steps.OrderBy(st => st.SortOrder).ThenBy(st => st.Id))
+            .Where(s => s.ModuleId == moduleId && s.IsTemplate)
             .OrderBy(s => s.SortOrder)
             .ThenBy(s => s.Id)
             .ToListAsync(ct);
@@ -253,13 +54,36 @@ public sealed class DocumentationService(ManualForgeDbContext db, StoragePaths s
         int moduleId,
         string title,
         string description,
-        bool includeLogin,
+        bool isTemplate = false,
+        int? baseTemplateScenarioId = null,
         CancellationToken ct = default
     )
     {
         if (string.IsNullOrWhiteSpace(title))
         {
             throw new ArgumentException("Scenario title is required.", nameof(title));
+        }
+
+        if (isTemplate && baseTemplateScenarioId.HasValue)
+        {
+            throw new InvalidOperationException(
+                "A template scenario cannot reference another base template scenario."
+            );
+        }
+
+        if (baseTemplateScenarioId.HasValue)
+        {
+            bool templateExists = await _db.Scenarios.AnyAsync(
+                s => s.Id == baseTemplateScenarioId.Value && s.ModuleId == moduleId && s.IsTemplate,
+                ct
+            );
+
+            if (!templateExists)
+            {
+                throw new InvalidOperationException(
+                    $"Selected template scenario {baseTemplateScenarioId.Value} was not found in module {moduleId}."
+                );
+            }
         }
 
         int nextSort = await _db
@@ -273,7 +97,8 @@ public sealed class DocumentationService(ManualForgeDbContext db, StoragePaths s
             ModuleId = moduleId,
             Title = title.Trim(),
             Description = description?.Trim() ?? string.Empty,
-            IncludeLogin = includeLogin,
+            IsTemplate = isTemplate,
+            BaseTemplateScenarioId = isTemplate ? null : baseTemplateScenarioId,
             SortOrder = nextSort + 1,
         };
 
@@ -286,7 +111,8 @@ public sealed class DocumentationService(ManualForgeDbContext db, StoragePaths s
         int scenarioId,
         string title,
         string description,
-        bool includeLogin,
+        bool isTemplate = false,
+        int? baseTemplateScenarioId = null,
         CancellationToken ct = default
     )
     {
@@ -295,12 +121,55 @@ public sealed class DocumentationService(ManualForgeDbContext db, StoragePaths s
             throw new ArgumentException("Scenario title is required.", nameof(title));
         }
 
+        if (baseTemplateScenarioId == scenarioId)
+        {
+            throw new InvalidOperationException("A scenario cannot use itself as a template.");
+        }
+
+        if (isTemplate && baseTemplateScenarioId.HasValue)
+        {
+            throw new InvalidOperationException(
+                "A template scenario cannot reference another base template scenario."
+            );
+        }
+
         var scenario = await _db.Scenarios.FirstOrDefaultAsync(s => s.Id == scenarioId, ct)
             ?? throw new InvalidOperationException($"Scenario {scenarioId} was not found.");
 
+        if (baseTemplateScenarioId.HasValue)
+        {
+            bool templateExists = await _db.Scenarios.AnyAsync(
+                s =>
+                    s.Id == baseTemplateScenarioId.Value
+                    && s.ModuleId == scenario.ModuleId
+                    && s.IsTemplate,
+                ct
+            );
+
+            if (!templateExists)
+            {
+                throw new InvalidOperationException(
+                    $"Selected template scenario {baseTemplateScenarioId.Value} was not found in this module."
+                );
+            }
+        }
+
         scenario.Title = title.Trim();
         scenario.Description = description?.Trim() ?? string.Empty;
-        scenario.IncludeLogin = includeLogin;
+        scenario.IsTemplate = isTemplate;
+        scenario.BaseTemplateScenarioId = isTemplate ? null : baseTemplateScenarioId;
+
+        if (isTemplate)
+        {
+            // Clear any scenarios that previously pointed to this scenario as a base template
+            await _db
+                .Scenarios.Where(s => s.BaseTemplateScenarioId == scenarioId)
+                .ExecuteUpdateAsync(
+                    setters => setters.SetProperty(s => s.BaseTemplateScenarioId, (int?)null),
+                    ct
+                );
+        }
+
         await _db.SaveChangesAsync(ct);
     }
 
@@ -346,6 +215,36 @@ public sealed class DocumentationService(ManualForgeDbContext db, StoragePaths s
         await _db.SaveChangesAsync(ct);
     }
 
+    public async Task ReorderScenariosAsync(
+        int moduleId,
+        IReadOnlyList<int> orderedScenarioIds,
+        CancellationToken ct = default
+    )
+    {
+        ArgumentNullException.ThrowIfNull(orderedScenarioIds);
+
+        var scenarios = await _db.Scenarios.Where(s => s.ModuleId == moduleId).ToListAsync(ct);
+
+        var lookup = scenarios.ToDictionary(s => s.Id);
+        int sortOrder = 1;
+
+        foreach (int id in orderedScenarioIds)
+        {
+            if (lookup.Remove(id, out Scenario? scenario))
+            {
+                scenario.SortOrder = sortOrder++;
+            }
+        }
+
+        // Append any scenarios not included in orderedScenarioIds in their existing order
+        foreach (var remaining in lookup.Values.OrderBy(s => s.SortOrder).ThenBy(s => s.Id))
+        {
+            remaining.SortOrder = sortOrder++;
+        }
+
+        await _db.SaveChangesAsync(ct);
+    }
+
     // --- Scenario Steps ---
 
     public async Task<List<Step>> GetScenarioStepsAsync(
@@ -362,17 +261,43 @@ public sealed class DocumentationService(ManualForgeDbContext db, StoragePaths s
             .ToListAsync(ct);
     }
 
-    public async Task<Step> AddStepAsync(
+    public Task<Step> AddStepAsync(
         int scenarioId,
         string instruction,
         string? caption,
         int? screenshotId,
         CancellationToken ct = default
+    ) => AddStepAsync(scenarioId, instruction, caption, screenshotId, isTemplate: false, ct);
+
+    public Task<Step> AddTemplateStepAsync(
+        int templateId,
+        string instruction,
+        string? caption,
+        int? screenshotId,
+        CancellationToken ct = default
+    ) => AddStepAsync(templateId, instruction, caption, screenshotId, isTemplate: true, ct);
+
+    private async Task<Step> AddStepAsync(
+        int scenarioId,
+        string instruction,
+        string? caption,
+        int? screenshotId,
+        bool isTemplate,
+        CancellationToken ct
     )
     {
         if (string.IsNullOrWhiteSpace(instruction))
         {
             throw new ArgumentException("Step instruction is required.", nameof(instruction));
+        }
+
+        Scenario scenario = await _db.Scenarios.FirstOrDefaultAsync(s => s.Id == scenarioId, ct)
+            ?? throw new InvalidOperationException($"Scenario {scenarioId} was not found.");
+
+        if (scenario.IsTemplate != isTemplate)
+        {
+            string expected = isTemplate ? "template scenario" : "regular scenario";
+            throw new InvalidOperationException($"Steps can only be added to a {expected} through its editor.");
         }
 
         int nextSort = await _db
@@ -395,12 +320,32 @@ public sealed class DocumentationService(ManualForgeDbContext db, StoragePaths s
         return step;
     }
 
-    public async Task UpdateStepAsync(
+    public Task UpdateScenarioStepAsync(
+        int scenarioId,
         int stepId,
         string instruction,
         string? caption,
         int? screenshotId,
         CancellationToken ct = default
+    ) => UpdateStepAsync(scenarioId, stepId, isTemplate: false, instruction, caption, screenshotId, ct);
+
+    public Task UpdateTemplateStepAsync(
+        int templateId,
+        int stepId,
+        string instruction,
+        string? caption,
+        int? screenshotId,
+        CancellationToken ct = default
+    ) => UpdateStepAsync(templateId, stepId, isTemplate: true, instruction, caption, screenshotId, ct);
+
+    private async Task UpdateStepAsync(
+        int scenarioId,
+        int stepId,
+        bool isTemplate,
+        string instruction,
+        string? caption,
+        int? screenshotId,
+        CancellationToken ct
     )
     {
         if (string.IsNullOrWhiteSpace(instruction))
@@ -408,7 +353,7 @@ public sealed class DocumentationService(ManualForgeDbContext db, StoragePaths s
             throw new ArgumentException("Step instruction is required.", nameof(instruction));
         }
 
-        var step = await _db.Steps.FirstOrDefaultAsync(s => s.Id == stepId, ct)
+        Step step = await GetOwnedStepAsync(scenarioId, stepId, isTemplate, ct)
             ?? throw new InvalidOperationException($"Step {stepId} was not found.");
 
         step.Instruction = instruction.Trim();
@@ -417,9 +362,20 @@ public sealed class DocumentationService(ManualForgeDbContext db, StoragePaths s
         await _db.SaveChangesAsync(ct);
     }
 
-    public async Task DeleteStepAsync(int stepId, CancellationToken ct = default)
+    public Task DeleteScenarioStepAsync(int scenarioId, int stepId, CancellationToken ct = default) =>
+        DeleteStepAsync(scenarioId, stepId, isTemplate: false, ct);
+
+    public Task DeleteTemplateStepAsync(int templateId, int stepId, CancellationToken ct = default) =>
+        DeleteStepAsync(templateId, stepId, isTemplate: true, ct);
+
+    private async Task DeleteStepAsync(
+        int scenarioId,
+        int stepId,
+        bool isTemplate,
+        CancellationToken ct
+    )
     {
-        var step = await _db.Steps.FirstOrDefaultAsync(s => s.Id == stepId, ct);
+        Step? step = await GetOwnedStepAsync(scenarioId, stepId, isTemplate, ct);
         if (step is null)
         {
             return;
@@ -429,16 +385,36 @@ public sealed class DocumentationService(ManualForgeDbContext db, StoragePaths s
         await _db.SaveChangesAsync(ct);
     }
 
-    public async Task MoveStepAsync(int stepId, bool moveUp, CancellationToken ct = default)
+    public Task MoveScenarioStepAsync(
+        int scenarioId,
+        int stepId,
+        bool moveUp,
+        CancellationToken ct = default
+    ) => MoveStepAsync(scenarioId, stepId, moveUp, isTemplate: false, ct);
+
+    public Task MoveTemplateStepAsync(
+        int templateId,
+        int stepId,
+        bool moveUp,
+        CancellationToken ct = default
+    ) => MoveStepAsync(templateId, stepId, moveUp, isTemplate: true, ct);
+
+    private async Task MoveStepAsync(
+        int scenarioId,
+        int stepId,
+        bool moveUp,
+        bool isTemplate,
+        CancellationToken ct
+    )
     {
-        var step = await _db.Steps.FirstOrDefaultAsync(s => s.Id == stepId, ct);
+        Step? step = await GetOwnedStepAsync(scenarioId, stepId, isTemplate, ct);
         if (step is null)
         {
             return;
         }
 
         var steps = await _db
-            .Steps.Where(s => s.ScenarioId == step.ScenarioId)
+            .Steps.Where(s => s.ScenarioId == scenarioId)
             .OrderBy(s => s.SortOrder)
             .ThenBy(s => s.Id)
             .ToListAsync(ct);
@@ -457,6 +433,33 @@ public sealed class DocumentationService(ManualForgeDbContext db, StoragePaths s
         }
 
         await _db.SaveChangesAsync(ct);
+    }
+
+    private async Task<Step?> GetOwnedStepAsync(
+        int scenarioId,
+        int stepId,
+        bool isTemplate,
+        CancellationToken ct
+    )
+    {
+        Step? step = await _db.Steps
+            .Include(s => s.Scenario)
+            .FirstOrDefaultAsync(s => s.Id == stepId, ct);
+
+        if (step is null)
+        {
+            return null;
+        }
+
+        if (step.ScenarioId != scenarioId || step.Scenario.IsTemplate != isTemplate)
+        {
+            string expected = isTemplate ? "template scenario" : "regular scenario";
+            throw new InvalidOperationException(
+                $"Step {stepId} does not belong to the selected {expected}."
+            );
+        }
+
+        return step;
     }
 
     // --- Screenshot Assets ---

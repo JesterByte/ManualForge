@@ -107,9 +107,9 @@
       </Button>
     </Grid>
 
-    <Pivot Grid.Row="1">
+    <TabView Grid.Row="1" IsAddTabButtonVisible="False">
       <!--  ============ Tab 1: Scenarios & Steps ============  -->
-      <PivotItem Header="Scenarios &amp; Steps">
+      <TabViewItem Header="Scenarios &amp; Steps">
         <Grid Margin="0,12,0,0" ColumnSpacing="16">
           <Grid.ColumnDefinitions>
             <ColumnDefinition Width="280" />
@@ -153,10 +153,20 @@
                   Text="{x:Bind ViewModel.NewScenarioDescription, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                   TextWrapping="Wrap"
                 />
-                <CheckBox
-                  Content="Include System Login steps"
-                  IsChecked="{x:Bind ViewModel.NewScenarioIncludeLogin, Mode=TwoWay}"
-                  ToolTipService.ToolTip="Prepends the reusable System Login procedure to this scenario"
+                <ComboBox
+                  x:Name="NewScenarioBaseTemplateComboBox"
+                  Header="Use template scenario (optional)"
+                  DisplayMemberPath="Title"
+                  ItemsSource="{x:Bind ViewModel.AvailableTemplateScenarios}"
+                  PlaceholderText="No template"
+                  SelectionChanged="NewScenarioTemplate_SelectionChanged"
+                  SelectedValue="{x:Bind ViewModel.NewScenarioBaseTemplateId, Mode=TwoWay}"
+                  SelectedValuePath="Id"
+                />
+                <Button
+                  HorizontalAlignment="Left"
+                  Click="ClearNewScenarioTemplate_Click"
+                  Content="Clear template"
                 />
                 <Button
                   HorizontalAlignment="Stretch"
@@ -181,8 +191,8 @@
             <Border Grid.Row="2" Padding="8" Style="{StaticResource CardBorderStyle}">
               <ListView
                 ItemContainerStyle="{StaticResource ListItemStyle}"
-                ItemsSource="{x:Bind ViewModel.Scenarios}"
-                SelectedItem="{x:Bind ViewModel.SelectedScenario, Mode=TwoWay}"
+                ItemsSource="{x:Bind ViewModel.RegularScenarios}"
+                SelectedItem="{x:Bind ViewModel.SelectedScenario, Mode=OneWay}" SelectionChanged="ScenariosListView_SelectionChanged"
                 SelectionMode="Single"
               >
                 <ListView.ItemTemplate>
@@ -269,18 +279,31 @@
               <StackPanel Spacing="10">
                 <TextBox
                   Header="Title"
-                  Text="{x:Bind ViewModel.ScenarioTitle, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                  x:Name="ScenarioTitleTextBox" Text="{x:Bind ViewModel.ScenarioTitle, Mode=OneWay}" TextChanged="ScenarioTitle_TextChanged"
                 />
                 <TextBox
                   Height="72"
                   AcceptsReturn="True"
                   Header="Description"
-                  Text="{x:Bind ViewModel.ScenarioDescription, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                  x:Name="ScenarioDescriptionTextBox" Text="{x:Bind ViewModel.ScenarioDescription, Mode=OneWay}" TextChanged="ScenarioDescription_TextChanged"
                   TextWrapping="Wrap"
                 />
-                <CheckBox
-                  Content="Include System Login steps at start"
-                  IsChecked="{x:Bind ViewModel.ScenarioIncludeLogin, Mode=TwoWay}"
+                <ComboBox
+                  x:Name="ScenarioBaseTemplateComboBox"
+                  Header="Base template (optional)"
+                  DisplayMemberPath="Title"
+                  IsEnabled="{x:Bind ViewModel.CanSelectBaseTemplate, Mode=OneWay}"
+                  ItemsSource="{x:Bind ViewModel.AvailableTemplateScenarios}"
+                  PlaceholderText="No template"
+                  SelectionChanged="ScenarioTemplate_SelectionChanged"
+                  SelectedValue="{x:Bind ViewModel.ScenarioBaseTemplateId, Mode=TwoWay}"
+                  SelectedValuePath="Id"
+                />
+                <Button
+                  HorizontalAlignment="Left"
+                  Click="ClearScenarioTemplate_Click"
+                  Content="Clear template"
+                  IsEnabled="{x:Bind ViewModel.CanSelectBaseTemplate, Mode=OneWay}"
                 />
 
                 <Grid>
@@ -528,56 +551,65 @@
             </Border>
           </ScrollViewer>
         </Grid>
-      </PivotItem>
+      </TabViewItem>
 
-      <!--  ============ Tab 2: Reusable Procedures ============  -->
-      <PivotItem Header="Reusable Procedures">
+      <TabViewItem Header="Template Scenarios">
         <Grid Margin="0,12,0,0" ColumnSpacing="16">
           <Grid.ColumnDefinitions>
             <ColumnDefinition Width="280" />
-            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="*" MinWidth="320" />
           </Grid.ColumnDefinitions>
 
-          <!--  Procedure list  -->
-          <Border Grid.Column="0" Padding="12" Style="{StaticResource CardBorderStyle}">
-            <Grid RowSpacing="8">
-              <Grid.RowDefinitions>
-                <RowDefinition Height="Auto" />
-                <RowDefinition Height="*" />
-              </Grid.RowDefinitions>
+          <Grid Grid.Column="0" RowSpacing="10">
+            <Grid.RowDefinitions>
+              <RowDefinition Height="Auto" />
+              <RowDefinition Height="Auto" />
+              <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
 
-              <StackPanel Grid.Row="0" Padding="4,0,0,4" Spacing="2">
-                <StackPanel Orientation="Horizontal" Spacing="8">
-                  <FontIcon
-                    FontSize="16"
-                    Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}"
-                    Glyph="&#xE8F1;"
-                  />
-                  <TextBlock Style="{StaticResource SubtitleTextBlockStyle}" Text="Procedures" />
-                </StackPanel>
-                <TextBlock
-                  Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                  Style="{StaticResource CaptionTextBlockStyle}"
-                  Text="Reusable step sets, such as System Login, shared across scenarios."
+            <Border Grid.Row="0" Style="{StaticResource CardBorderStyle}">
+              <StackPanel Spacing="8">
+                <TextBlock Style="{StaticResource SubtitleTextBlockStyle}" Text="New Template Scenario" />
+                <TextBox
+                  Header="Title"
+                  PlaceholderText="e.g. Common Setup"
+                  Text="{x:Bind ViewModel.NewTemplateTitle, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                />
+                <TextBox
+                  Height="56"
+                  AcceptsReturn="True"
+                  Header="Description"
+                  Text="{x:Bind ViewModel.NewTemplateDescription, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                   TextWrapping="Wrap"
                 />
+                <Button
+                  HorizontalAlignment="Stretch"
+                  Command="{x:Bind ViewModel.CreateTemplateScenarioCommand}"
+                  Content="Add Template"
+                  Style="{StaticResource AccentButtonStyle}"
+                />
               </StackPanel>
+            </Border>
 
+            <TextBlock
+              Grid.Row="1"
+              Margin="4,4,0,0"
+              Style="{StaticResource SubtitleTextBlockStyle}"
+              Text="Reusable Templates"
+            />
+
+            <Border Grid.Row="2" Padding="8" Style="{StaticResource CardBorderStyle}">
               <ListView
-                Grid.Row="1"
                 ItemContainerStyle="{StaticResource ListItemStyle}"
-                ItemsSource="{x:Bind ViewModel.Procedures}"
-                SelectedItem="{x:Bind ViewModel.SelectedProcedure, Mode=TwoWay}"
+                ItemsSource="{x:Bind ViewModel.AvailableTemplateScenarios}"
+                SelectedItem="{x:Bind ViewModel.SelectedTemplateScenario, Mode=OneWay}"
+                SelectionChanged="TemplateScenariosListView_SelectionChanged"
                 SelectionMode="Single"
               >
                 <ListView.ItemTemplate>
-                  <DataTemplate x:DataType="models:Procedure">
+                  <DataTemplate x:DataType="models:Scenario">
                     <StackPanel Padding="4,8" Spacing="2">
-                      <TextBlock
-                        FontWeight="SemiBold"
-                        Text="{x:Bind Name}"
-                        TextTrimming="CharacterEllipsis"
-                      />
+                      <TextBlock FontWeight="SemiBold" Text="{x:Bind Title}" TextTrimming="CharacterEllipsis" />
                       <TextBlock
                         Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                         MaxLines="1"
@@ -589,209 +621,150 @@
                   </DataTemplate>
                 </ListView.ItemTemplate>
               </ListView>
-            </Grid>
-          </Border>
+            </Border>
+          </Grid>
 
-          <!--  Procedure editor  -->
           <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto">
-            <StackPanel Padding="0,0,12,0" Spacing="16">
+            <StackPanel Spacing="12">
               <Border Style="{StaticResource CardBorderStyle}">
                 <StackPanel Spacing="10">
-                  <StackPanel Orientation="Horizontal" Spacing="8">
-                    <FontIcon
-                      FontSize="16"
-                      Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}"
-                      Glyph="&#xE713;"
-                    />
-                    <TextBlock
-                      Style="{StaticResource SubtitleTextBlockStyle}"
-                      Text="Procedure Details"
-                    />
-                  </StackPanel>
-
+                  <TextBlock Style="{StaticResource SubtitleTextBlockStyle}" Text="Template Details" />
                   <TextBox
-                    Header="Name"
-                    Text="{x:Bind ViewModel.ProcedureName, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                    Header="Title"
+                    Text="{x:Bind ViewModel.TemplateScenarioTitle, Mode=OneWay}"
+                    TextChanged="TemplateScenarioTitle_TextChanged"
                   />
-                  <TextBox
-                    Header="Description"
-                    Text="{x:Bind ViewModel.ProcedureDescription, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                  />
-                  <Button
-                    Margin="0,4,0,0"
-                    Command="{x:Bind ViewModel.SaveProcedureCommand}"
-                    Style="{StaticResource AccentButtonStyle}"
-                  >
-                    <StackPanel Orientation="Horizontal" Spacing="8">
-                      <FontIcon FontSize="14" Glyph="&#xE74E;" />
-                      <TextBlock Text="Save Procedure" />
-                    </StackPanel>
-                  </Button>
-                </StackPanel>
-              </Border>
-
-              <Border Style="{StaticResource CardBorderStyle}">
-                <StackPanel Spacing="10">
-                  <StackPanel Orientation="Horizontal" Spacing="8">
-                    <FontIcon
-                      FontSize="16"
-                      Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}"
-                      Glyph="&#xE710;"
-                    />
-                    <TextBlock
-                      Style="{StaticResource SubtitleTextBlockStyle}"
-                      Text="Add Procedure Step"
-                    />
-                  </StackPanel>
-
                   <TextBox
                     Height="72"
                     AcceptsReturn="True"
-                    Header="Instruction"
-                    Text="{x:Bind ViewModel.ProcStepInstruction, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                    Header="Description"
+                    Text="{x:Bind ViewModel.TemplateScenarioDescription, Mode=OneWay}"
+                    TextChanged="TemplateScenarioDescription_TextChanged"
                     TextWrapping="Wrap"
                   />
-                  <TextBox
-                    Header="Caption (optional)"
-                    Text="{x:Bind ViewModel.ProcStepCaption, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                  />
-
-                  <Border
-                    Padding="12"
-                    Background="{ThemeResource ControlFillColorSecondaryBrush}"
-                    CornerRadius="6"
-                  >
-                    <Grid ColumnSpacing="12">
-                      <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="Auto" />
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="Auto" />
-                      </Grid.ColumnDefinitions>
-                      <FontIcon
-                        Grid.Column="0"
-                        VerticalAlignment="Center"
-                        FontSize="16"
-                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                        Glyph="&#xE91B;"
-                      />
-                      <TextBlock
-                        Grid.Column="1"
-                        VerticalAlignment="Center"
-                        Text="{x:Bind ViewModel.ProcStepScreenshotLabel, Mode=OneWay}"
-                        TextTrimming="CharacterEllipsis"
-                        ToolTipService.ToolTip="{x:Bind ViewModel.ProcStepScreenshotLabel, Mode=OneWay}"
-                      />
-                      <Button Grid.Column="2" Click="AttachProcStepScreenshot_Click">
-                        <StackPanel Orientation="Horizontal" Spacing="8">
-                          <FontIcon FontSize="14" Glyph="&#xE723;" />
-                          <TextBlock Text="Attach..." />
-                        </StackPanel>
-                      </Button>
-                    </Grid>
-                  </Border>
-
-                  <Button
-                    Margin="0,4,0,0"
-                    Command="{x:Bind ViewModel.AddProcedureStepCommand}"
-                    Style="{StaticResource AccentButtonStyle}"
-                  >
-                    <StackPanel Orientation="Horizontal" Spacing="8">
-                      <FontIcon FontSize="14" Glyph="&#xE710;" />
-                      <TextBlock Text="Add Procedure Step" />
-                    </StackPanel>
-                  </Button>
+                  <Grid ColumnSpacing="8">
+                    <Grid.ColumnDefinitions>
+                      <ColumnDefinition Width="Auto" />
+                      <ColumnDefinition Width="*" />
+                      <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <Button
+                      Grid.Column="0"
+                      Command="{x:Bind ViewModel.SaveTemplateScenarioCommand}"
+                      Content="Save Template"
+                      Style="{StaticResource AccentButtonStyle}"
+                    />
+                    <Button Grid.Column="2">
+                      <TextBlock Text="Delete Template" />
+                      <Button.Flyout>
+                        <Flyout>
+                          <StackPanel Width="250" Spacing="12">
+                            <TextBlock Text="Delete this template and all of its steps?" TextWrapping="Wrap" />
+                            <Button
+                              Command="{x:Bind ViewModel.DeleteTemplateScenarioCommand}"
+                              Content="Yes, delete"
+                              Style="{StaticResource AccentButtonStyle}"
+                            />
+                          </StackPanel>
+                        </Flyout>
+                      </Button.Flyout>
+                    </Button>
+                  </Grid>
                 </StackPanel>
               </Border>
 
-              <TextBlock
-                Margin="4,0,0,0"
-                Style="{StaticResource SubtitleTextBlockStyle}"
-                Text="Procedure Steps"
-              />
+              <TextBlock Style="{StaticResource SubtitleTextBlockStyle}" Text="Template Steps" />
+              <Border Padding="8" Style="{StaticResource CardBorderStyle}">
+                <ListView
+                  ItemContainerStyle="{StaticResource CardListItemStyle}"
+                  ItemsSource="{x:Bind ViewModel.TemplateSteps}"
+                  SelectionMode="None"
+                >
+                  <ListView.ItemTemplate>
+                    <DataTemplate x:DataType="models:Step">
+                      <Grid Padding="4,6" ColumnSpacing="2">
+                        <Grid.ColumnDefinitions>
+                          <ColumnDefinition Width="*" />
+                          <ColumnDefinition Width="Auto" />
+                          <ColumnDefinition Width="Auto" />
+                          <ColumnDefinition Width="Auto" />
+                          <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="2">
+                          <TextBlock FontWeight="SemiBold" Text="{x:Bind Instruction}" TextWrapping="Wrap" />
+                          <TextBlock
+                            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                            Style="{StaticResource CaptionTextBlockStyle}"
+                            Text="{x:Bind Caption}"
+                            TextWrapping="Wrap"
+                          />
+                        </StackPanel>
+                        <Button Grid.Column="1" Click="EditTemplateStep_Click" Style="{StaticResource RowIconButtonStyle}" Tag="{x:Bind Id}" ToolTipService.ToolTip="Edit step">
+                          <FontIcon FontSize="14" Glyph="&#xE70F;" />
+                        </Button>
+                        <Button Grid.Column="2" Click="MoveTemplateStepUp_Click" Style="{StaticResource RowIconButtonStyle}" Tag="{x:Bind Id}" ToolTipService.ToolTip="Move up">
+                          <FontIcon FontSize="14" Glyph="&#xE74A;" />
+                        </Button>
+                        <Button Grid.Column="3" Click="MoveTemplateStepDown_Click" Style="{StaticResource RowIconButtonStyle}" Tag="{x:Bind Id}" ToolTipService.ToolTip="Move down">
+                          <FontIcon FontSize="14" Glyph="&#xE74B;" />
+                        </Button>
+                        <Button Grid.Column="4" Style="{StaticResource RowIconButtonStyle}" ToolTipService.ToolTip="Delete step">
+                          <FontIcon FontSize="14" Foreground="{ThemeResource SystemFillColorCriticalBrush}" Glyph="&#xE74D;" />
+                          <Button.Flyout>
+                            <Flyout>
+                              <StackPanel Width="220" Spacing="12">
+                                <TextBlock Text="Delete this step?" TextWrapping="Wrap" />
+                                <Button Click="DeleteTemplateStep_Click" Content="Yes, delete" Style="{StaticResource AccentButtonStyle}" Tag="{x:Bind Id}" />
+                              </StackPanel>
+                            </Flyout>
+                          </Button.Flyout>
+                        </Button>
+                      </Grid>
+                    </DataTemplate>
+                  </ListView.ItemTemplate>
+                </ListView>
+              </Border>
 
-              <ListView
-                ItemContainerStyle="{StaticResource CardListItemStyle}"
-                ItemsSource="{x:Bind ViewModel.ProcedureSteps}"
-                SelectionMode="None"
-              >
-                <ListView.ItemTemplate>
-                  <DataTemplate x:DataType="models:ProcedureStep">
-                    <Grid Padding="4,6" ColumnSpacing="2">
-                      <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="Auto" />
-                        <ColumnDefinition Width="Auto" />
-                        <ColumnDefinition Width="Auto" />
-                      </Grid.ColumnDefinitions>
-
-                      <StackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="2">
-                        <TextBlock
-                          FontWeight="SemiBold"
-                          Text="{x:Bind Instruction}"
-                          TextWrapping="Wrap"
-                        />
-                        <TextBlock
-                          Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                          Style="{StaticResource CaptionTextBlockStyle}"
-                          Text="{x:Bind Caption}"
-                          TextWrapping="Wrap"
-                        />
-                      </StackPanel>
-
-                      <Button
-                        Grid.Column="1"
-                        AutomationProperties.Name="Move step up"
-                        Click="MoveProcStepUp_Click"
-                        Style="{StaticResource RowIconButtonStyle}"
-                        Tag="{x:Bind Id}"
-                        ToolTipService.ToolTip="Move up"
-                      >
-                        <FontIcon FontSize="14" Glyph="&#xE74A;" />
-                      </Button>
-                      <Button
-                        Grid.Column="2"
-                        AutomationProperties.Name="Move step down"
-                        Click="MoveProcStepDown_Click"
-                        Style="{StaticResource RowIconButtonStyle}"
-                        Tag="{x:Bind Id}"
-                        ToolTipService.ToolTip="Move down"
-                      >
-                        <FontIcon FontSize="14" Glyph="&#xE74B;" />
-                      </Button>
-
-                      <Button
-                        Grid.Column="3"
-                        AutomationProperties.Name="Delete step"
-                        Style="{StaticResource RowIconButtonStyle}"
-                        ToolTipService.ToolTip="Delete"
-                      >
-                        <FontIcon
-                          FontSize="14"
-                          Foreground="{ThemeResource SystemFillColorCriticalBrush}"
-                          Glyph="&#xE74D;"
-                        />
-                        <Button.Flyout>
-                          <Flyout>
-                            <StackPanel Width="220" Spacing="12">
-                              <TextBlock Text="Delete this step?" TextWrapping="Wrap" />
-                              <Button
-                                Click="DeleteProcStep_Click"
-                                Content="Yes, delete"
-                                Style="{StaticResource AccentButtonStyle}"
-                                Tag="{x:Bind Id}"
-                              />
-                            </StackPanel>
-                          </Flyout>
-                        </Button.Flyout>
-                      </Button>
-                    </Grid>
-                  </DataTemplate>
-                </ListView.ItemTemplate>
-              </ListView>
+              <Border Style="{StaticResource CardBorderStyle}">
+                <StackPanel Spacing="10">
+                  <TextBlock Style="{StaticResource SubtitleTextBlockStyle}" Text="Template Step Builder" />
+                  <TextBox
+                    Height="96"
+                    AcceptsReturn="True"
+                    Header="Instruction"
+                    PlaceholderText="Describe what the user does..."
+                    Text="{x:Bind ViewModel.TemplateStepInstruction, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                    TextWrapping="Wrap"
+                  />
+                  <TextBox
+                    Header="Screenshot Caption (optional)"
+                    Text="{x:Bind ViewModel.TemplateStepCaption, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                  />
+                  <TextBlock Text="{x:Bind ViewModel.TemplateStepScreenshotLabel, Mode=OneWay}" TextTrimming="CharacterEllipsis" />
+                  <StackPanel Orientation="Horizontal" Spacing="8">
+                    <Button Click="AttachTemplateStepScreenshot_Click" Content="Attach Screenshot" />
+                    <Button Click="ClearTemplateStepScreenshot_Click" Content="Clear Screenshot" />
+                  </StackPanel>
+                  <Grid ColumnSpacing="8">
+                    <Grid.ColumnDefinitions>
+                      <ColumnDefinition Width="*" />
+                      <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <Button
+                      Grid.Column="0"
+                      HorizontalAlignment="Stretch"
+                      Command="{x:Bind ViewModel.AddTemplateStepCommand}"
+                      Content="Save Step"
+                      Style="{StaticResource AccentButtonStyle}"
+                    />
+                    <Button Grid.Column="1" Click="ResetTemplateStepForm_Click" Content="Reset Form" />
+                  </Grid>
+                </StackPanel>
+              </Border>
             </StackPanel>
           </ScrollViewer>
         </Grid>
-      </PivotItem>
-    </Pivot>
+      </TabViewItem>
+    </TabView>
   </Grid>
 </Page>
