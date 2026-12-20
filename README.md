@@ -38,13 +38,13 @@ It allows users to organize documentation into projects, modules, scenarios, and
 Because ManualForge is packaged with a self-signed certificate rather than a commercial store certificate, Windows requires trusting the publisher certificate before installing the `.msix` / `.msixbundle`:
 
 1. Download the latest `.msix` (or `.msixbundle`) from [GitHub Releases](../../releases) and download [`certs/JesterByte.cer`](certs/JesterByte.cer) from this repository.
-2. **Install the signing certificate:**
+2. **Install the signing certificate to Local Machine:**
    - Double-click `JesterByte.cer` and click **Install Certificate...**
    - Select **Local Machine** and click **Next** (approve the UAC prompt).
-   - Choose **Place all certificates in the following store**, click **Browse...**, and select **Trusted Root Certification Authorities** (or **Trusted People**).
+   - Choose **Place all certificates in the following store**, click **Browse...**, and select **Trusted Root Certification Authorities**.
    - Click **Next** -> **Finish**.
 3. **Install ManualForge:** Double-click the downloaded `.msix` / `.msixbundle` file and click **Install**.
-4. **Security Cleanup (Recommended):** If you later uninstall ManualForge, open **Manage computer certificates** (`certlm.msc`), navigate to **Trusted Root Certification Authorities -> Certificates** (or **Trusted People -> Certificates**), and remove the `JesterByte` certificate so your system no longer trusts self-signed packages from it.
+4. **Remove the certificate when no longer needed:** If you uninstall ManualForge or no longer need to trust packages signed with this certificate, press `Win + R`, run `certlm.msc` to open **Manage computer certificates**, go to **Trusted Root Certification Authorities -> Certificates**, right-click `JesterByte`, and select **Delete**.
 
 ### Option 2: Build from Source
 
