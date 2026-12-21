@@ -12,7 +12,7 @@
   <Identity
     Name="9087036c-f9be-40e9-b989-73ec070fa771"
     Publisher="CN=JesterByte"
-    Version="1.0.0.0" />
+    Version="1.2.0.0" />
 
   <mp:PhoneIdentity PhoneProductId="9087036c-f9be-40e9-b989-73ec070fa771" PhonePublisherId="00000000-0000-0000-0000-000000000000"/>
 

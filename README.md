@@ -73,6 +73,8 @@ A ready-to-use template is provided in [`samples/ManualForge_Sample_Template.doc
 
 Core MVP functionality is implemented and operational.
 
+Current package version: `1.2.0.0`.
+
 Additional post-MVP enhancements such as screenshot deduplication and batch module generation are planned.
 
 ## License

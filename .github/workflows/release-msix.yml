@@ -47,6 +47,14 @@ jobs:
         env:
           PFX_BASE64: ${{ secrets.PFX_BASE64 }}
 
+      - name: Generate package version
+        id: version
+        shell: pwsh
+        run: |
+          $version = "1.0.0.${{ github.run_number }}"
+          echo "PACKAGE_VERSION=$version" >> $env:GITHUB_ENV
+          Write-Host "Package version: $version"
+
       - name: Build and create MSIX package
         shell: pwsh
         run: |
@@ -59,6 +67,7 @@ jobs:
             -p:AppxBundle=Always `
             -p:UapAppxPackageBuildMode=SideloadOnly `
             -p:AppxPackageSigningEnabled=false `
+            -p:AppxPackageVersion=$env:PACKAGE_VERSION `
             -o .\artifacts\msix
 
       # Optional: sign with signtool if you supply a PFX secret

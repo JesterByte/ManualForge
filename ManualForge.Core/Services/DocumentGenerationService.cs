@@ -232,7 +232,6 @@ public sealed class DocumentGenerationService(ManualForgeDbContext db, StoragePa
                         ct
                     );
                 }
-
             }
 
             mainPart.Document.Save();
